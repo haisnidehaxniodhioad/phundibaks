@@ -69,7 +69,7 @@ var Export = {
     var area = document.getElementById('printArea');
     if (!area) { area = document.createElement('div'); area.id = 'printArea'; document.body.appendChild(area); }
     // v97：各ページの右上にロゴ（枠なし・紫。印刷はいつも白い紙なので紫だけ）
-    var brand = '<div class="print-brand"><img src="assets/logo/logo-purple.svg?v=' + LOGO_VER + '" alt="RIKKIO"></div>';
+    var brand = '<div class="print-brand"><img src="assets/logo/logo-purple.svg?v=' + LOGO_VER + '" alt="" onerror="logoErr(this)"></div>';
     area.innerHTML = pagesHtml.map(function (h) { return '<section class="print-page">' + brand + h + '</section>'; }).join('');
     var pageStyle = null;
     if (opt.poster) {

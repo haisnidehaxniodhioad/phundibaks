@@ -1558,3 +1558,4 @@ body[data-view="phys"] #physMine > .group, #physBoxS > .group { background: var(
 #printArea.poster .print-page { position: relative; }
 #printArea.poster .print-brand { position: absolute; right: 0; bottom: 0; margin: 0; }
 #printArea.poster .print-brand img { height: 48px; }
+.logo-pair .logo-text { display: block; font-weight: 900; font-style: italic; letter-spacing: 0.06em; color: var(--color-accent-700); font-size: 1.6rem; line-height: 1.2; text-align: center; }
