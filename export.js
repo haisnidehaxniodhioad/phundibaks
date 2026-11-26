@@ -79,11 +79,12 @@ var Export = {
       document.head.appendChild(pageStyle);
     }
     // A4の1枚（余白を除いた高さ 約1030px）に収まらないページは、グラフを一段小さくする（既存アプリと同じ）
-    area.style.cssText = 'display:block;position:absolute;left:-10000px;top:0;width:700px;';
+    area.style.cssText = 'display:block;position:absolute;left:-10000px;top:0;width:' + (opt.poster ? 1500 : 700) + 'px;';
     if (!opt.poster) Array.prototype.forEach.call(area.children, function (sec) {
       if (sec.offsetHeight > 1030) sec.classList.add('compact');
       if (sec.offsetHeight > 1030) sec.classList.add('tight');   // v80：まだ入らないときは、もう一段小さく
     });
+    if (opt.poster) Export.fitPoster(area);   // v98：名前が列からはみ出さないように、実際の幅を測って文字を小さくする
     area.style.cssText = '';
     var oldTitle = document.title;
     document.title = title;   // PDFのファイル名の候補になる
@@ -100,6 +101,20 @@ var Export = {
       if (waited >= 2000 || imgs.every(function (i) { return i.complete; })) { setTimeout(function () { window.print(); }, 300); return; }
       waited += 100; setTimeout(go, 100);
     })();
+  },
+
+  /** v98：掲示物のランキングの表が、列の幅に収まるまで文字を1pxずつ小さくする（名前をフルネームで出すため。
+   *   文字の幅は端末のフォントで変わるので、計算の見積もり（ffmiPoster の nameEm）だけでなく、実際に並べて測る） */
+  fitPoster: function (area) {
+    var pst = area.querySelector('.pst'), grid = area.querySelector('.pst-cols');
+    if (!pst || !grid) return;
+    var n = grid.children.length, gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
+    var trackW = (grid.clientWidth - gap * (n - 1)) / n;
+    var fs = parseFloat(pst.style.getPropertyValue('--pst-fs')) || 16;
+    var wide = function () { return Array.prototype.some.call(grid.children, function (t) { return t.scrollWidth > trackW + 0.5 || t.offsetWidth > trackW + 0.5; }); };
+    for (var i = 0; i < 20 && fs > 9 && wide(); i++) { fs -= 1; pst.style.setProperty('--pst-fs', fs + 'px'); }
+    // それでも入らないとき（とても長い名前）は、名前の列の左右のすき間を詰める
+    if (wide()) pst.classList.add('pst-tight');
   },
 
   /** 印刷用の見出し */
@@ -265,21 +280,29 @@ var Export = {
     var rows = Export.posterRows();
     if (!rows.length) { alert('FFMIの記録がある選手がいません。'); return; }
     var dining = kind === 'dining', top = Body.chart.ffmi, avg = Body.FFMI_AVG, f0 = Body.f0;
-    var listW = dining ? 1080 : 1490, H = 900;   // ランキングの場所の幅と高さ（px）
-    // 列の数：1列30人までを目安に、1列の幅が360px以上（全部の項目が入る）の範囲で増やす。それでも1行が22pxより低くなるときは、さらに列を増やす（項目は減る）
+    var listW = dining ? 1120 : 1490, H = 900;   // ランキングの場所の幅と高さ（px）。v98：食堂用は説明の幅を 340px にして表を広く
+    // 列の数のめやす：1列30人まで・1列の幅が360px以上（全部の項目が入る）。ここから前後の列の数を試して、文字がいちばん大きくなるものを選ぶ（下）
     var cols = Math.max(1, Math.min(Math.ceil(rows.length / 30), Math.floor(listW / 360)));
     while (Math.ceil(rows.length / cols) * 22 > H && cols < 6) cols++;
-    var size = function (c) { var per = Math.ceil(rows.length / c), rowH = Math.min(44, Math.floor(H / (per + 1))); return { per: per, rowH: rowH, fs: Math.max(11, Math.min(24, Math.round(rowH * 0.56))) }; };
-    var z = size(cols);
-    // 文字が小さくなる（16px未満）ときは、除脂肪体重と前回比をやめて列を1つ増やし、文字を大きくする（食堂用で人数が多いとき）
-    if (z.fs < 16 && listW / (cols + 1) >= 220) { cols++; z = size(cols); }
-    var full = listW / cols >= 360;   // 1列の幅が足りるときだけ、除脂肪体重と前回比も出す
-    var per = z.per, rowH = z.rowH, fs = z.fs;
-    // v84：名前はフルネームを1行で出す（省略しない）。いちばん長い名前が1列に入るように、文字の大きさを決める
+    // v98：列の数ごとに、1行の高さで決まる文字の大きさと、いちばん長い名前が1列に入る文字の大きさの小さいほうを出し、いちばん大きくなる列の数を選ぶ
     //   1列の幅 ≒ 文字の大きさ ×（順位 2.4 ＋ 名前 ＋ FFMI 2.4 ［＋ 除脂肪体重 4 ＋ 前回比 2.6］）＋ すき間（1マス12px）
     var nameEm = rows.reduce(function (m, r) { return Math.max(m, String(r.name).split('').reduce(function (w, ch) { return w + (/[\x00-\x7F]/.test(ch) ? 0.6 : 1); }, 0)); }, 4);
-    var colW = (listW - 22 * (cols - 1)) / cols, pad = (full ? 5 : 3) * 12 + 8;
-    fs = Math.max(10, Math.min(fs, Math.floor((colW - pad) / (2.4 + nameEm + 2.4 + (full ? 6.6 : 0)))));
+    var size = function (c) {
+      var per = Math.ceil(rows.length / c), rowH = Math.min(44, Math.floor(H / (per + 1)));
+      var full = listW / c >= 360, colW = (listW - 22 * (c - 1)) / c, pad = (full ? 5 : 3) * 12 + 8;
+      var fs = Math.max(10, Math.min(24, Math.round(rowH * 0.56), Math.floor((colW - pad) / (2.4 + nameEm + 2.4 + (full ? 6.6 : 0)))));
+      return { c: c, per: per, rowH: rowH, fs: fs, full: full };
+    };
+    var cand = [];
+    for (var c = Math.max(1, cols - 1); c <= Math.min(6, cols + 2); c++) if (Math.ceil(rows.length / c) * 18 <= H) cand.push(size(c));   // 1行が18pxより低くなる列の数は使わない
+    // ウェイトルーム用は除脂肪体重と前回比を必ず出す（keke さんの決定）。食堂用は入らなければ省いてよい
+    //   （ただし全部の項目を出すと文字が16px未満になるときは、v83 と同じく項目を減らしてよい）
+    if (!dining && cand.some(function (z) { return z.full && z.fs >= 16; })) cand = cand.filter(function (z) { return z.full; });
+    var best = null;
+    cand.forEach(function (zz) { if (!best || zz.fs > best.fs || (zz.fs === best.fs && zz.full && !best.full)) best = zz; });
+    if (!best) best = size(Math.min(6, Math.max(cols, Math.ceil(rows.length * 18 / H))));
+    cols = best.c;
+    var full = best.full, per = best.per, rowH = best.rowH, fs = best.fs;
     var latest = rows.reduce(function (m, r) { return r.date > m ? r.date : m; }, '');
     var diff = function (d) { return d === null ? '-' : d > 0.05 ? '▲' + d.toFixed(1) : d < -0.05 ? '▼' + Math.abs(d).toFixed(1) : '±0.0'; };
     var table = function (part) {
@@ -293,7 +316,8 @@ var Export = {
     var parts = []; for (var i = 0; i < rows.length; i += per) parts.push(rows.slice(i, i + per));
     var nTop = rows.filter(function (r) { return r.ffmi >= top; }).length;
     var head = '<div class="pst-head"><div class="pst-title">FFMI ランキング</div><div class="pst-sub">' + esc(Body.dLong(latest)) + 'までの測定（各選手のいちばん新しい記録）・' + rows.length + '人　' +
-      '<b>★ FFMI' + f0(top) + '以上：' + nTop + '人</b></div></div>';
+      '<b>★ FFMI' + f0(top) + '以上：' + nTop + '人</b></div>' +
+      '<img class="pst-logo" src="assets/logo/logo-purple.svg?v=' + LOGO_VER + '" alt="" onerror="logoErr(this)"></div>';   // v98：ロゴは見出しの右（表に重ならない）
     var explain = !dining ? '' : '<div class="pst-explain">' +
       '<div class="pst-ex-h">FFMIとは？</div><div class="pst-formula">FFMI ＝ 除脂肪体重(kg) ÷ 身長(m)²</div>' +
       '<p>身長の違いをならした「筋肉の量」の数字。体の大きさがちがっても比べられます。</p>' +

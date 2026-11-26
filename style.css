@@ -1428,7 +1428,7 @@ body[data-view="body"] svg { max-width: 100%; height: auto; }
 .pst-tbl .pst-ffmi { font-weight: 900; }
 .pst-tbl tr.pst-star td { background: #E3F3E8; }
 .pst-tbl tr.pst-star .pst-name { font-weight: 800; color: #1E7A41; }
-.pst-explain { width: 380px; flex: none; background: #F3EEF9; border-radius: 16px; padding: 22px 24px; font-size: 20px; line-height: 1.55; }
+.pst-explain { width: 340px; flex: none; background: #F3EEF9; border-radius: 16px; padding: 22px 24px; font-size: 20px; line-height: 1.55; }
 .pst-ex-h { font-size: 28px; font-weight: 900; color: #63349A; margin: 6px 0 8px; }
 .pst-ex-h:not(:first-child) { margin-top: 26px; }
 .pst-formula { background: #63349A; color: #fff; font-weight: 800; font-size: 18px; white-space: nowrap; padding: 10px 12px; border-radius: 10px; text-align: center; margin-bottom: 8px; }
@@ -1555,7 +1555,10 @@ body[data-view="phys"] #physMine > .group, #physBoxS > .group { background: var(
 .print-brand { display: none; }
 #printArea .print-brand { display: flex; justify-content: flex-end; margin: 0 0 4px; }
 #printArea .print-brand img { height: 22px; width: auto; }
-#printArea.poster .print-page { position: relative; }
-#printArea.poster .print-brand { position: absolute; right: 0; bottom: 0; margin: 0; }
-#printArea.poster .print-brand img { height: 48px; }
+/* v98：掲示物はページの上のロゴの帯を出さず、見出しの右にロゴ（表に重ならない） */
+#printArea.poster .print-brand { display: none; }
+.pst-head { gap: 24px; }
+.pst-head .pst-sub { margin-left: auto; }
+.pst-logo { height: 56px; width: auto; flex: none; align-self: center; }
+.pst-tight .pst-tbl td, .pst-tight .pst-tbl th { padding: 0 3px; }
 .logo-pair .logo-text { display: block; font-weight: 900; font-style: italic; letter-spacing: 0.06em; color: var(--color-accent-700); font-size: 1.6rem; line-height: 1.2; text-align: center; }
