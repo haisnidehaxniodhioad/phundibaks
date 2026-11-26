@@ -8,7 +8,7 @@
  * トレーニング中の記録（draft）は端末に一時保存するので、画面を閉じても続きから再開できる。
  */
 // アプリの版（画面の右上やログイン画面に表示される。更新が反映されたかの確認に使う）
-var APP_VERSION = 'v97b 2026-11-27';
+var APP_VERSION = 'v97c 2026-11-27';
 // 利用者に見せるアプリの名前（v59）。config.js の APP_NAME は変えずに残し、画面の表示にはこちらを使う
 var BRAND = 'RIKKIO';
 /** v97：チームのロゴ（assets/logo。斜体。keke さんの指定で枠あり＝C・枠なし＝D だけを使う）
@@ -75,7 +75,7 @@ function renderLogin(error) {
     '<div class="login">' +
     '<div class="login-hero"><span id="coachTop" class="coach-top coach-login"></span>' +
     '<div class="bubble bubble-center"><i>おかえり！IDとPINを入れてね。</i></div>' +
-    '<h1 class="login-logo">' + logoHtml('frame') + '</h1></div>' +   // v97：ロゴ（枠あり）
+    '<h1>' + esc(BRAND) + '</h1></div>' +   // v97c：ログイン画面のロゴはやめて、前の文字に戻した（keke さんの指示）
     '<label for="lid">ID（英字と数字の6文字）</label><input id="lid" class="input-pill input-id" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="12" autocomplete="username" placeholder="例：K7M2QX">' +
     '<label for="lpin">PIN（6けたの数字）</label><input id="lpin" class="input-pill input-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="current-password">' +
     msgHtml('error', error) +
