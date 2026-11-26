@@ -379,6 +379,55 @@ var Staff = {
     return StaffBody.render(Staff.tab === 'weight' ? 'weight' : 'inbody');
   },
 
+  // ---------------- v96：種目マスタに無い種目（追加する・呼び方に入れる） ----------------
+  exMsg: '',
+  unregHtml: function (o) {
+    var msg = Staff.exMsg ? msgHtml(Staff.exMsg.ok ? 'ok' : 'error', Staff.exMsg.text) : '';
+    Staff.exMsg = '';
+    var html = '<div class="card" id="unregCard"><h2>種目マスタに無い種目</h2>' + msg;
+    if (!o.unregistered.length) return html + '<p class="muted small">今週は、種目マスタに無い種目はありません。</p></div>';
+    if (!o.columnEditor || !o.exercises) {
+      return html + '<p class="muted small">種目マスタに追加するか、既存の種目の「呼び方の候補」に入れると、部位の集計に入ります（追加は管理者・トレーナーが、この画面からできます）。</p>' +
+        o.unregistered.map(function (u) { return '<span class="chip">' + esc(u.name) + '（' + u.count + '）</span>'; }).join(' ') + '</div>';
+    }
+    var ex = o.exercises.slice().sort(function (a, b) { return a.name.localeCompare(b.name, 'ja'); });
+    var exOpts = '<option value="">（今ある種目を選ぶ）</option>' + ex.map(function (e) { return '<option value="' + esc(e.name) + '">' + esc(e.name) + (e.part ? '（' + esc(e.part) + '）' : '') + '</option>'; }).join('');
+    return html + '<p class="muted small">新しい種目なら「種目マスタに追加」、今ある種目の別の言い方や書き間違いなら「呼び方に入れる」を選んでください。どちらも部位の集計に入り、この一覧から消えます。（　）は今週の記録の数です。</p>' +
+      '<div class="unreg-list">' + o.unregistered.map(function (u, i) {
+        return '<div class="unreg-row"><div class="unreg-name"><b>' + esc(u.name) + '</b><span class="muted small">（' + u.count + '）</span></div>' +
+          '<div class="unreg-act"><select id="unp_' + i + '" aria-label="部位"><option value="">部位を選ぶ</option><option>上半身</option><option>下半身</option><option>全身</option></select>' +
+          '<input id="unc_' + i + '" maxlength="20" placeholder="カテゴリ（任意）" aria-label="カテゴリ">' +
+          '<button class="btn sub small" data-staff="exAdd" data-v="' + i + '">種目マスタに追加</button></div>' +
+          '<div class="unreg-act"><select id="una_' + i + '" aria-label="今ある種目">' + exOpts + '</select>' +
+          '<button class="btn ghost small" data-staff="exAlias" data-v="' + i + '">呼び方に入れる</button></div></div>';
+      }).join('') + '</div></div>';
+  },
+  exAdd: function (i, mode) {
+    var u = Staff.overview && Staff.overview.unregistered[i];
+    if (!u) return;
+    var body = { token: S.token, name: u.name, mode: mode };
+    if (mode === 'alias') {
+      body.target = (document.getElementById('una_' + i) || {}).value || '';
+      if (!body.target) { alert('呼び方を入れる種目を選んでください。'); return; }
+      if (!confirm('「' + u.name + '」を「' + body.target + '」の呼び方に入れますか？')) return;
+    } else {
+      body.part = (document.getElementById('unp_' + i) || {}).value || '';
+      body.category = (document.getElementById('unc_' + i) || {}).value || '';
+      if (!body.part) { alert('部位を選んでください。'); return; }
+      if (!confirm('「' + u.name + '」を種目マスタに追加しますか？（部位：' + body.part + '）')) return;
+    }
+    var btns = document.querySelectorAll('#unregCard button');
+    Array.prototype.forEach.call(btns, function (b) { b.disabled = true; });
+    Api.call('exerciseAdd', body).then(function (res) {
+      Staff.exMsg = { ok: true, text: res.message };
+      Staff.overview = null;   // 集計し直す（部位のセット数にも入る）
+      Staff.renderOverview();
+    }).catch(function (err) {
+      Staff.exMsg = { ok: false, text: err.message };
+      Staff.renderOverview();
+    });
+  },
+
   // ---------------- 実施状況 ----------------
   renderOverview: function () {
     if (!Staff.overview) {
@@ -462,10 +511,7 @@ var Staff = {
           '<td class="small">' + esc(a.lastDate ? a.lastDate.slice(5).replace('-', '/') : '-') + '</td></tr>';
       }).join('') + '</table></div>' +
       '<p class="muted small">Day＝チームメニューの実施Day数／全Day数。回数＝その週のトレーニング回数（自＝自分のメニュー）。上/下/全＝部位ごとのセット数。疲労・動き＝その週でいちばん新しいコンディション（疲労は1 疲れていない〜10 とても疲れている、' + StaffQA.FATIGUE_ALERT + '以上は赤。動きは1 とても悪い〜10 とても良い、' + StaffQA.PERF_LOW + '以下は赤）。</p></div>';
-    if (o.unregistered.length) {
-      html += '<div class="card"><h2>種目マスタに無い種目</h2><p class="muted small">種目マスタに追加するか、既存の種目の「呼び方の候補」に入れると、部位の集計に入ります。</p>' +
-        o.unregistered.map(function (u) { return '<span class="chip">' + esc(u.name) + '（' + u.count + '）</span>'; }).join(' ') + '</div>';
-    }
+    if (o.unregistered.length || Staff.exMsg) html += Staff.unregHtml(o);   // v96：画面から種目マスタに足せる（管理者・トレーナー）
     // 選手の登録・メニュー・コラム・ログインの管理・使い方は「管理・設定」にまとめた（v65。権限の条件は renderManage で今までどおり）
     app.innerHTML = Staff.frame(html);
     Staff.fillRecent();
@@ -861,6 +907,8 @@ app.addEventListener('click', function (e) {
     case 'quitApply': Staff.quitApply(); break;   // v72：退部にする・在籍に戻す（管理・設定）
     case 'quitMode': Staff.quit.mode = v === 'back' ? 'back' : 'quit'; Staff.quitPicked = {}; Staff.quit.open = true; Staff.renderManage(); break;
     case 'pulseImport': Pulse.openImport(); break;
+    case 'exAdd': Staff.exAdd(Number(v), 'new'); break;      // v96：未登録の種目を種目マスタへ
+    case 'exAlias': Staff.exAdd(Number(v), 'alias'); break;  // v96：今ある種目の呼び方に入れる
     case 'physImport': Phys.importOpen = true; Phys.person = null; Staff.tab = 'phys'; Staff.render(); window.scrollTo(0, 0); break;   // v93：フィジカル測定の取り込み   // v88：パルスの取り込み
     case 'sqApply': Staff.sqApply(); break;   // v88：スタッフの在籍を外す・戻す
     case 'sqMode': Staff.sq.mode = v === 'back' ? 'back' : 'out'; Staff.sq.picked = {}; Staff.sq.open = true; Staff.renderManage(); break;

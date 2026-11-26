@@ -1527,3 +1527,10 @@ body[data-view="phys"] #physMine > .group, #physBoxS > .group { background: var(
 .phys-thumb { padding: 0; border: none; background: none; cursor: zoom-in; }
 .phys-zoom { grid-column: 1 / -1; }
 .phys-zoom img { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: 6px; }
+
+/* v96：種目マスタに無い種目を足す */
+.unreg-list { display: grid; gap: 8px; }
+.unreg-row { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 12px; }
+.unreg-act { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.unreg-act select, .unreg-act input { font: inherit; font-size: 0.85rem; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--color-surface); color: var(--color-text); max-width: 100%; }
+.unreg-act input { width: 10em; }
