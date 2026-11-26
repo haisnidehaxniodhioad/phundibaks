@@ -37,7 +37,7 @@ var Staff = {
   },
   /** PC の左のサイドバー（スマホでは CSS で隠す） */
   sideHtml: function () {
-    return '<aside class="staff-side"><div class="staff-brand">' + esc(BRAND) + '</div>' + Staff.navHtml('staff-nav-side') +
+    return '<aside class="staff-side"><div class="staff-brand">' + logoHtml('plain', 'brand-wide') + '<img class="brand-icon" src="assets/logo/icon.svg?v=' + LOGO_VER + '" alt="RIKKIO"></div>' + Staff.navHtml('staff-nav-side') +
       '<div class="staff-side-foot"><span class="small">' + esc(Staff.name) + 'さん</span><button class="btn ghost small" data-act="logout">ログアウト</button></div></aside>';
   },
   /** カテゴリーを切り替える（データ分析は、前に見ていた InBody／体重のほう） */

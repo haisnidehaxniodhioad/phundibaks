@@ -68,7 +68,9 @@ var Export = {
     root.setAttribute('data-theme', 'light');
     var area = document.getElementById('printArea');
     if (!area) { area = document.createElement('div'); area.id = 'printArea'; document.body.appendChild(area); }
-    area.innerHTML = pagesHtml.map(function (h) { return '<section class="print-page">' + h + '</section>'; }).join('');
+    // v97：各ページの右上にロゴ（枠なし・紫。印刷はいつも白い紙なので紫だけ）
+    var brand = '<div class="print-brand"><img src="assets/logo/logo-purple.svg?v=' + LOGO_VER + '" alt="RIKKIO"></div>';
+    area.innerHTML = pagesHtml.map(function (h) { return '<section class="print-page">' + brand + h + '</section>'; }).join('');
     var pageStyle = null;
     if (opt.poster) {
       area.classList.add('poster');
@@ -92,7 +94,12 @@ var Export = {
       if (oldTheme) root.setAttribute('data-theme', oldTheme); else root.removeAttribute('data-theme');
     };
     window.addEventListener('afterprint', function once() { window.removeEventListener('afterprint', once); done(); });
-    setTimeout(function () { window.print(); }, 300);   // 描画が終わるのを少し待つ
+    // 描画とロゴの読み込みが終わるのを待ってから印刷（v97：ロゴが空のまま印刷されないように。長くても2秒）
+    var imgs = Array.prototype.slice.call(area.querySelectorAll('img')), waited = 0;
+    (function go() {
+      if (waited >= 2000 || imgs.every(function (i) { return i.complete; })) { setTimeout(function () { window.print(); }, 300); return; }
+      waited += 100; setTimeout(go, 100);
+    })();
   },
 
   /** 印刷用の見出し */

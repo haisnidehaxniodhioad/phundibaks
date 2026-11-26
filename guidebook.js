@@ -208,7 +208,7 @@ var Guidebook = {
     return '';
   },
   html: function (g) {
-    return '<p class="gb-lead">' + Guidebook.text(g.lead) + '</p>' +
+    return '<div class="gb-logo">' + logoHtml('frame') + '</div><p class="gb-lead">' + Guidebook.text(g.lead) + '</p>' +   // v97：ロゴ
       '<nav class="gb-toc" aria-label="もくじ">' + g.sections.map(function (s, i) {
         return '<button class="gb-toc-btn" data-gb="jump" data-v="gb-' + s.id + '"><span>' + (i + 1) + '</span>' + esc(s.h.replace(/：.*$/, '')) + '</button>'; }).join('') + '</nav>' +
       g.sections.map(function (s) {

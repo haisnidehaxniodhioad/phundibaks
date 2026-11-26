@@ -1534,3 +1534,27 @@ body[data-view="phys"] #physMine > .group, #physBoxS > .group { background: var(
 .unreg-act { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .unreg-act select, .unreg-act input { font: inherit; font-size: 0.85rem; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--color-surface); color: var(--color-text); max-width: 100%; }
 .unreg-act input { width: 10em; }
+
+/* v97：チームのロゴ（app.js の logoHtml）。昼の色は紫、夜の色は白に切りかえる（夜の色の書き方は :root の色と同じ2通り） */
+.logo-pair { display: inline-block; line-height: 0; }
+.logo-pair img { display: block; width: 100%; height: auto; }
+.logo-pair .on-dark { display: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .logo-pair .on-light { display: none; } :root:not([data-theme="light"]) .logo-pair .on-dark { display: block; } }
+:root[data-theme="dark"] .logo-pair .on-light { display: none; }
+:root[data-theme="dark"] .logo-pair .on-dark { display: block; }
+.login-hero h1.login-logo { margin: 4px 0 0; width: min(100%, 320px); }
+.login-logo .logo-pair { width: 100%; }
+.staff-brand .brand-wide { width: 100%; max-width: 190px; }
+.staff-brand .brand-icon { display: none; width: 44px; height: 44px; margin: 0 auto; border-radius: 10px; }
+@media (min-width: 768px) and (max-width: 1199px) {
+  .staff-brand .brand-wide { display: none; }
+  .staff-brand .brand-icon { display: block; }
+}
+.gb-logo { text-align: center; margin: 4px 0 12px; }
+.gb-logo .logo-pair { width: min(100%, 300px); }
+.print-brand { display: none; }
+#printArea .print-brand { display: flex; justify-content: flex-end; margin: 0 0 4px; }
+#printArea .print-brand img { height: 22px; width: auto; }
+#printArea.poster .print-page { position: relative; }
+#printArea.poster .print-brand { position: absolute; right: 0; bottom: 0; margin: 0; }
+#printArea.poster .print-brand img { height: 48px; }
