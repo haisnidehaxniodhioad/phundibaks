@@ -83,6 +83,10 @@ var Export = {
     if (!opt.poster) Array.prototype.forEach.call(area.children, function (sec) {
       if (sec.offsetHeight > 1030) sec.classList.add('compact');
       if (sec.offsetHeight > 1030) sec.classList.add('tight');   // v80：まだ入らないときは、もう一段小さく
+      // v99：それでも入らないとき（体重レポートで週がとても多いときなど）は、ページ全体を縮めて必ず1枚に収める。
+      //   プリンター（Microsoft Print to PDF など）によって使える高さが少し小さいので、1000px を目安にする
+      var h = sec.offsetHeight;   // レポートのページだけ（ランキングなどの長い表は、これまでどおり次のページへ続ける）
+      if (h > 1000 && sec.querySelector('.report-card')) sec.style.zoom = String(Math.floor(1000 / h * 1000) / 1000);
     });
     if (opt.poster) Export.fitPoster(area);   // v98：名前が列からはみ出さないように、実際の幅を測って文字を小さくする
     area.style.cssText = '';
@@ -163,7 +167,7 @@ var Export = {
         return '<label class="check-line"><input type="checkbox" class="bulk-grade" value="' + esc(g) + '"' + (n ? '' : ' disabled') + '> ' + esc(g) + '（' + n + '名 / 全' + list.length + '名）</label>';
       }).join('') +
       '<p class="ng-text small" id="bulkMsg"></p><div class="row"><button class="btn" id="bulkGo">PDFにまとめる</button><button class="btn sub" id="bulkCancel">キャンセル</button></div>' +
-      '<p class="muted small">印刷画面が開くので「PDFとして保存」を選んでください。人数が多いと準備に少し時間がかかります。</p>';
+      '<p class="muted small">印刷画面が開くので、送信先（プリンター）で「PDFに保存」を選んでください。「Microsoft Print to PDF」を選ぶと横向きになることがあります。人数が多いと準備に少し時間がかかります。</p>';
     var ov = Body.modal('学年の' + name + 'をまとめてPDF保存', '', body);
     var go = ov.querySelector('#bulkGo');
     if (!go) return;

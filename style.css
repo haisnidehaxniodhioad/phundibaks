@@ -1409,6 +1409,10 @@ body[data-view="body"] svg { max-width: 100%; height: auto; }
 #printArea .tight .pr-two .chart-square, #printArea .tight .pr-two .peer-chart { max-width: 205px; }
 #printArea .tight .pr-top .report-chart-col .chart { max-height: 190px; }
 #printArea .tight .report-note { font-size: 0.52rem; line-height: 1.35; }
+/* v99：体重レポート（週平均の推移・直近1か月のグラフ）も、1枚に入らないときは小さくする */
+#printArea .compact .report-card > .chart { max-height: 210px; }
+#printArea .tight .report-card > .chart { max-height: 170px; }
+#printArea .compact .report-card > .report-section-title { margin-top: 6px; }
 /* v82：投手／野手の中での位置の凡例（ほかの選手） */
 .legend i.peer-dot-key { background: #8A90A6; }
 /* v83：FFMIランキングの掲示物（A3横。印刷の大きさ 400×277mm ≒ 1512×1047px） */
