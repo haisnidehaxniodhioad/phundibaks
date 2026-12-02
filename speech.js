@@ -122,6 +122,10 @@ var Speech = {
    */
   speak: function (text, fromTap) {
     if (!this.supported || !text) return;
+    if (!Speech.voiceOn) {   // v100：音声OFFのときは読まない（返事の文字は今までどおり画面に出る）
+      if (window.Avatar && typeof Avatar.finishFeedbackAfterSpeech === 'function') Avatar.finishFeedbackAfterSpeech();
+      return;
+    }
     if (fromTap) this.unlocked = true;   // タップから直接の読み上げで、以降の自動読み上げも使えるようになる
     var wait = Date.now() - this.micEndedAt < 1000 ? 450 : 0;
     var run = function () {
@@ -152,6 +156,14 @@ var Speech = {
       });
     };
     if (wait) setTimeout(run, wait); else run();
+  },
+
+  // v100：AIアシスタント（コーチ）の声の ON/OFF。端末に保存（trainingVoiceOn。'0' なら OFF）
+  voiceOn: true,
+  setVoiceOn: function (on) {
+    this.voiceOn = !!on;
+    try { localStorage.setItem('trainingVoiceOn', on ? '1' : '0'); } catch (e) {}
+    if (!on) this.stop();
   },
 
   stop: function () { if (this.supported) window.speechSynthesis.cancel(); if (window.Avatar) Avatar.talk(false); },
@@ -265,13 +277,41 @@ var Sound = {
       osc.start(t); osc.stop(t + length + 0.05);
     });
   },
-  tick: function () { this.prepare(); this.note(0, 880, 0.25, 0.25); },
+  // v100：アラーム音（残り3秒の音・レスト終了）の ON/OFF。端末に保存（trainingAlarmOn。'0' なら OFF）。OFF でもバイブは鳴る
+  on: true,
+  setOn: function (on) { this.on = !!on; try { localStorage.setItem('trainingAlarmOn', on ? '1' : '0'); } catch (e) {} },
+  tick: function () { if (!this.on) return; this.prepare(); this.note(0, 880, 0.25, 0.25); },
   alarm: function () {
+    if (!this.on) return;
     this.prepare();
     var self = this;
     ALARM_MELODY.forEach(function (n) { self.note(n[0], n[1], n[2], 0.5); });
   }
 };
+
+/**
+ * v100：音声・アラームの ON/OFF スイッチ（選手のホーム・スタッフのダッシュボードの上）
+ *   SoundSwitch.html(alarm) … alarm が true ならアラームのスイッチも出す
+ *   押したら Speech.setVoiceOn / Sound.setOn で端末に保存（ほかの画面のスイッチも同じ値になる）
+ */
+var SoundSwitch = {
+  item: function (key, label, on) {
+    return '<label class="snd-sw"><input type="checkbox" role="switch" data-sound="' + key + '"' + (on ? ' checked' : '') + '>' +
+      '<span class="snd-track" aria-hidden="true"><span class="snd-knob"></span></span><span class="snd-label">' + label + '<b>' + (on ? 'ON' : 'OFF') + '</b></span></label>';
+  },
+  html: function (alarm) {
+    return '<div class="snd-bar">' + SoundSwitch.item('voice', '音声', Speech.voiceOn) + (alarm ? SoundSwitch.item('alarm', 'アラーム', Sound.on) : '') + '</div>';
+  }
+};
+document.addEventListener('change', function (e) {
+  var t = e.target;
+  if (!t || !t.getAttribute || !t.hasAttribute('data-sound')) return;
+  if (t.getAttribute('data-sound') === 'voice') Speech.setVoiceOn(t.checked); else Sound.setOn(t.checked);
+  var b = t.parentNode.querySelector('.snd-label b'); if (b) b.textContent = t.checked ? 'ON' : 'OFF';
+  if (t.getAttribute('data-sound') === 'alarm' && t.checked) Sound.tick();   // ONにしたら音のお試し
+});
+try { if (localStorage.getItem('trainingVoiceOn') === '0') Speech.voiceOn = false; } catch (e) {}
+try { if (localStorage.getItem('trainingAlarmOn') === '0') Sound.on = false; } catch (e) {}
 
 // 保存しておいた声の速さを読み込む。声の一覧はあとから届くことがあるので、届いたら読み直す
 try { var savedRate = localStorage.getItem(Speech.storageKey); if (savedRate) Speech.setRate(savedRate); } catch (e) {}

@@ -445,7 +445,8 @@ var Staff = {
     var n = list.length, notDone = list.filter(StaffQA.is.B2).length, condIn = list.filter(function (a) { return a.condCount; }).length;
     var ck = StaffQA.checks(o), past = o.weekEnd < Body.today();
 
-    var html = '<div class="card dash-ctl"><div class="row"><button class="btn ghost" data-staff="week" data-v="-7">◀ 前の週</button>' +
+    var html = SoundSwitch.html(false) +   // v100：AIアシスタントの音声の ON/OFF（スタッフはレストタイマーを使わないのでアラームは出さない）
+      '<div class="card dash-ctl"><div class="row"><button class="btn ghost" data-staff="week" data-v="-7">◀ 前の週</button>' +
       '<b>' + esc(o.weekStart.slice(5).replace('-', '/')) + '〜' + esc(o.weekEnd.slice(5).replace('-', '/')) + '</b>' +
       '<button class="btn ghost" data-staff="week" data-v="7">次の週 ▶</button></div>' +
       '<div class="row">' + Staff.select('team', 'チーム', teams) + Staff.select('grade', '学年', grades) + '</div>' +

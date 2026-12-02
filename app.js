@@ -8,7 +8,7 @@
  * トレーニング中の記録（draft）は端末に一時保存するので、画面を閉じても続きから再開できる。
  */
 // アプリの版（画面の右上やログイン画面に表示される。更新が反映されたかの確認に使う）
-var APP_VERSION = 'v99 2026-11-28';
+var APP_VERSION = 'v100 2026-12-02';
 // 利用者に見せるアプリの名前（v59）。config.js の APP_NAME は変えずに残し、画面の表示にはこちらを使う
 var BRAND = 'RIKKIO';
 /** v97：チームのロゴ（assets/logo。斜体。keke さんの指定で枠あり＝C・枠なし＝D だけを使う）
@@ -192,6 +192,7 @@ function renderHome(notice, warning) {
       '<button class="btn sub block" data-act="resend">今すぐ送信する</button></div>';
   }
   html += msgHtml('ok', notice) + msgHtml('warn', warning);
+  html += SoundSwitch.html(true);   // v100：音声・アラームの ON/OFF
   // コーチの出迎え（小さく。coachTop にアバターが出る。dock.js が移動する）
   html += '<div class="coach-hello home-hello"><span id="coachTop" class="coach-top"></span>' +
     '<div class="bubble bubble-left"><b>' + hello + '、' + esc(h.name) + 'さん！</b><i>' + esc(homeGreeting()) + '</i></div></div>';
