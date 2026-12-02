@@ -8,7 +8,7 @@
  * トレーニング中の記録（draft）は端末に一時保存するので、画面を閉じても続きから再開できる。
  */
 // アプリの版（画面の右上やログイン画面に表示される。更新が反映されたかの確認に使う）
-var APP_VERSION = 'v101b 2026-12-02';
+var APP_VERSION = 'v102 2026-12-02';
 // 利用者に見せるアプリの名前（v59）。config.js の APP_NAME は変えずに残し、画面の表示にはこちらを使う
 var BRAND = 'RIKKIO';
 /** v97：チームのロゴ（assets/logo。斜体。keke さんの指定で枠あり＝C・枠なし＝D だけを使う）
@@ -862,3 +862,64 @@ app.addEventListener('keydown', function (e) {
 
 // すべてのファイル（mymenu.js・avatar.js など）を読み込んでから始める
 document.addEventListener('DOMContentLoaded', init);
+
+/**
+ * v102：新しい版の自動更新（ホーム画面に追加したアプリでも、古い版のまま残らないように）
+ *   アプリを開いたとき・アプリに戻ってきたとき・開いたままなら30分ごとに、GitHub の index.html を
+ *   キャッシュを使わずに読み、app.js の ?v= が今の版と違えば、自動で読み込み直す。
+ *   ・記録の入力中・取り込みの途中・文字の入力中などは待って、終わって安全な画面になったら読み込み直す（AutoUpdate.safe）
+ *   ・同じ版への読み込み直しは5分に1回まで（スマホのキャッシュが残っていても、くり返し読み込み直さないように）
+ *   ・版を出すときは、これまでどおり index.html の ?v= を変えるだけでよい（増えるファイルはない）
+ */
+var AutoUpdate = {
+  next: '', lastCheck: 0, timer: null,
+  /** 今動いている版（index.html の app.js?v=○○） */
+  current: function () {
+    var el = document.querySelector('script[src*="app.js?v="]');
+    return el ? el.getAttribute('src').split('?v=')[1] : '';
+  },
+  check: function (force) {
+    var now = Date.now();
+    if (!window.fetch || !AutoUpdate.current() || (!force && now - AutoUpdate.lastCheck < 60 * 1000)) return;
+    AutoUpdate.lastCheck = now;
+    fetch('index.html?check=' + now, { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (html) {
+      var m = html.match(/app\.js\?v=([^"'&]+)/);
+      if (!m || m[1] === AutoUpdate.current()) return;
+      AutoUpdate.next = m[1];
+      AutoUpdate.apply();
+    }).catch(function () { /* 電波が無いときは何もしない（次の機会に確かめる） */ });
+  },
+  /** 読み込み直しても困らない画面か（入力の途中・保存の途中は待つ） */
+  safe: function () {
+    if (document.hidden) return false;
+    if (['session', 'finish', 'afterSave', 'condition', 'mymenu'].indexOf(S.view) >= 0) return false;   // トレーニングの記録・コンディション・メニュー作成の途中
+    if (S.view === 'staff' && ['menuImport', 'roster', 'columns', 'pulseImport'].indexOf(Staff.page) >= 0) return false;   // 取り込み・編集のページ
+    if (S.condTalk || (typeof VoiceInputActive === 'function' && VoiceInputActive())) return false;   // 声で入力している途中
+    if ((window.Phys && Phys.imp) || (window.StaffBody && StaffBody.parsed) || (window.StaffList && StaffList.edit)) return false;   // 取り込み・チーム分けの途中
+    var b = document.body.classList;
+    if (b.contains('report-modal-open') || b.contains('printing')) return false;   // 小さな画面（履歴・PDFの選択）・印刷の途中
+    var a = document.activeElement;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return false;   // 文字を入れている途中
+    return true;
+  },
+  apply: function () {
+    if (!AutoUpdate.next) return;
+    var key = 'autoUpdateTried', tried = null;
+    try { tried = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) {}
+    if (tried && tried.v === AutoUpdate.next && Date.now() - tried.at < 5 * 60 * 1000) return;   // さっき試したばかり
+    if (!AutoUpdate.safe()) {   // 安全な画面になるまで、5秒ごとに見る
+      if (!AutoUpdate.timer) AutoUpdate.timer = setInterval(AutoUpdate.apply, 5000);
+      return;
+    }
+    clearInterval(AutoUpdate.timer); AutoUpdate.timer = null;
+    try { localStorage.setItem(key, JSON.stringify({ v: AutoUpdate.next, at: Date.now() })); } catch (e) {}
+    var note = document.createElement('div');
+    note.className = 'auto-update-note'; note.textContent = '新しい版に更新しています…';
+    document.body.appendChild(note);
+    // URL に版を付けて開き直す（スマホが覚えている古い index.html を使わせないため）
+    setTimeout(function () { location.replace(location.pathname + '?v=' + encodeURIComponent(AutoUpdate.next)); }, 600);
+  }
+};
+window.addEventListener('load', function () { setTimeout(function () { AutoUpdate.check(true); }, 3000); });
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { AutoUpdate.check(); if (AutoUpdate.next) AutoUpdate.apply(); } });
+setInterval(function () { AutoUpdate.check(); }, 30 * 60 * 1000);

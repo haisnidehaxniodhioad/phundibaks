@@ -1580,3 +1580,6 @@ body[data-view="phys"] #physMine > .group, #physBoxS > .group { background: var(
 .snd-label b { margin-left: 6px; font-size: .8rem; color: var(--muted, #6B6B75); }
 /* v101：使い方の下の効果音のクレジット */
 .gb-credit { text-align: center; margin: 18px 0 8px; }
+/* v102：自動更新の知らせ */
+.auto-update-note { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 9999; background: var(--color-accent, #63349A); color: #fff; padding: 10px 18px; border-radius: 999px; font-size: .9rem; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
+
