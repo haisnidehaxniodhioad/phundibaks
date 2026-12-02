@@ -1762,3 +1762,6 @@ body:not(.is-staff) .tr-mymenu .sec-head h2::before { content: '自分'; margin-
 
 /* ChatGPT案（v104b）：上の2枚の見出しは1行に収める */
 .home-tile .hcard-head .kicker { letter-spacing: 0 !important; white-space: nowrap; font-size: 0.76rem !important; }
+/* v105：新しいロゴ（横長）に合わせた大きさ。ログインは横型、掲示物は少し低く（横に長くなったため） */
+.login-hero h1.login-logo { width: min(100%, 300px); margin: 10px auto 4px; }
+.pst-logo { height: 30px; }   /* 横長のロゴは低めにして、見出しの説明が折り返さないように */

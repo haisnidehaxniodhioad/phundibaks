@@ -8,15 +8,16 @@
  * トレーニング中の記録（draft）は端末に一時保存するので、画面を閉じても続きから再開できる。
  */
 // アプリの版（画面の右上やログイン画面に表示される。更新が反映されたかの確認に使う）
-var APP_VERSION = 'v104b 2026-12-02';
+var APP_VERSION = 'v105 2026-12-02';
 // 利用者に見せるアプリの名前（v59）。config.js の APP_NAME は変えずに残し、画面の表示にはこちらを使う
 var BRAND = 'RIKKIO CORE';   // v103：アプリの名前（ログイン画面の見出し）。ロゴの「RIKKIO」（チーム名）は変えない
-/** v97：チームのロゴ（assets/logo。斜体。keke さんの指定で枠あり＝C・枠なし＝D だけを使う）
- *   kind: 'frame'（枠あり）か 'plain'（枠なし）。昼の色は紫、夜の色は白（CSS の .logo-pair で切りかえる） */
-var LOGO_VER = '97';
+/** v97：ロゴ（assets/logo）。v105：アプリのロゴ「RC｜RIKKIO CORE」に置きかえた（ファイル名は同じ）
+ *   kind: 'frame'（フレーム型）か 'plain'（横型）。昼の色（白い地用）は logo-…purple.svg、夜の色（濃い地用）は logo-…white.svg（CSS の .logo-pair で切りかえる）
+ *   icon.svg は RC のシンボル（スタッフ画面のタブレット幅の左上） */
+var LOGO_VER = '105';
 function logoHtml(kind, cls) {
   var f = kind === 'frame' ? 'logo-frame-' : 'logo-';
-  return '<span class="logo-pair' + (cls ? ' ' + cls : '') + '"><img class="on-light" src="assets/logo/' + f + 'purple.svg?v=' + LOGO_VER + '" alt="RIKKIO" onerror="logoErr(this)">' +
+  return '<span class="logo-pair' + (cls ? ' ' + cls : '') + '"><img class="on-light" src="assets/logo/' + f + 'purple.svg?v=' + LOGO_VER + '" alt="RIKKIO CORE" onerror="logoErr(this)">' +
     '<img class="on-dark" src="assets/logo/' + f + 'white.svg?v=' + LOGO_VER + '" alt="" aria-hidden="true" onerror="logoErr(this)"></span>';
 }
 /** v97b：ロゴの画像が読めないとき。①GitHub で assets/logo フォルダに入らず、index.html と同じ場所に置かれた場合はそちらを読む
@@ -75,7 +76,7 @@ function renderLogin(error) {
     '<div class="login">' +
     '<div class="login-hero"><span id="coachTop" class="coach-top coach-login"></span>' +
     '<div class="bubble bubble-center"><i>おかえり！IDとPINを入れてね。</i></div>' +
-    '<h1>' + esc(BRAND) + '</h1></div>' +   // v97c：ログイン画面のロゴはやめて、前の文字に戻した（keke さんの指示）
+    '<h1 class="login-logo">' + logoHtml('plain') + '</h1></div>' +   // v105：横型ロゴ（keke さんの決定）。読めないときは logoErr が「RIKKIO CORE」の文字にする
     '<label for="lid">ID（英字と数字の6文字）</label><input id="lid" class="input-pill input-id" inputmode="text" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="12" autocomplete="username" placeholder="例：K7M2QX">' +
     '<label for="lpin">PIN（6けたの数字）</label><input id="lpin" class="input-pill input-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="current-password">' +
     msgHtml('error', error) +
