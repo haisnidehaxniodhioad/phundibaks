@@ -253,7 +253,7 @@ var Training = {
       }).join('') + '</div></section>';
     }
     // 2. 自分のメニュー（作る・編集・始めるは今までの部品）
-    left += '<section class="hcard">' + MyMenu.homeCard(true) + '</section>';
+    left += '<section class="hcard tr-mymenu">' + MyMenu.homeCard(true) + '</section>';   // v104b：チームのDayと見分けやすいよう印を付ける（CSS）
     // 3. 白紙から始める
     left += '<section class="hcard tr-blank"><div class="hcard-head"><span class="kicker">白紙から始める</span></div>' +
       '<p class="muted small">メニューを決めずに、やった種目を記録するよ。終わったあとにメニューとして保存もできるよ。</p>' +

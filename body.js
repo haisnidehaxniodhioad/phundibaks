@@ -52,7 +52,25 @@ var Body = {
     app.innerHTML = '<div class="group"><div class="topbar"><h1>体組成レポート</h1><button class="btn ghost" data-act="home">ホームへ</button></div>' + latest +
       '<div class="tabs"><button class="tab' + (tab === 'inbody' ? ' on' : '') + '" data-body-tab="inbody">InBody</button>' +
       '<button class="tab' + (tab === 'weight' ? ' on' : '') + '" data-body-tab="weight">体重</button></div></div>' +   // v90：パルスは独立した画面へ（pulse.js の Pulse.showAthlete）
-      Body.likesHtml(tab) + (tab === 'inbody' ? Body.physicalHtml(a) : Body.weightReportHtml(a));
+      Body.likesHtml(tab) + (tab === 'inbody' ? Body.physicalHtml(a, { compare: true }) : Body.weightReportHtml(a));   // v104b：選手の画面だけ「前回との比較」
+  },
+
+  /**
+   * v104b：選手の画面の「前回との比較」。最新の測定と、その前の測定の値を並べ、差を ▲▼ で出す（良し悪しは決めない）。
+   *   値は「最新の測定結果」と同じ Body.series から取る（計算は変えていない）
+   */
+  compareHtml: function (ib) {
+    var rows = Body.METRICS.map(function (m) {
+      var s = Body.series(ib, m.key), L = s[s.length - 1], P = s[s.length - 2];
+      if (!L) return '';
+      return '<tr><th>' + m.label + '</th><td class="r">' + (P ? P.value.toFixed(1) : '-') + '</td><td class="r"><b>' + L.value.toFixed(1) + '</b></td>' +
+        '<td class="r">' + (P ? '<span class="report-diff">' + Body.diffText(L.value - P.value) + '</span>' : '-') + '</td></tr>';
+    }).join('');
+    if (!rows) return '';
+    var dates = ib.map(function (r) { return r.date; }), last = dates[dates.length - 1], prev = dates[dates.length - 2];
+    return '<div class="report-section-title">前回との比較</div><div class="body-compare"><table class="line-table"><thead><tr><th></th>' +
+      '<th class="r">前回' + (prev ? '<small>' + esc(Body.dShort(prev)) + '</small>' : '') + '</th><th class="r">今回<small>' + esc(Body.dShort(last)) + '</small></th><th class="r">差</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody></table><p class="muted small">▲は増えた、▼は減ったことを表すよ（良い・悪いではないよ）。カードを押すと、これまでの測定がすべて見られるよ。</p></div>';
   },
 
   /** v76：選手本人の画面。InBody・体重の結果へのスタッフのいいね（新しい順・5件まで） */
@@ -287,6 +305,7 @@ var Body = {
       html += (opt.print ? '' : Body.spark(s)) + '</div>';   // v79：PDFではカードの小さな折れ線を出さない（全員のグラフの場所を作る）
     });
     html += '</div>';
+    if (opt.compare && !opt.print) html += Body.compareHtml(ib);   // v104b：選手の画面だけ（スタッフのレポート・PDFには出さない）
     var gridEnd = html.length;
 
     // v77：今の区分（除脂肪体重とFFMIの目標）とFFMIの目安。v80：PDFにも入れる

@@ -1583,3 +1583,182 @@ body[data-view="phys"] #physMine > .group, #physBoxS > .group { background: var(
 /* v102：自動更新の知らせ */
 .auto-update-note { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 9999; background: var(--color-accent, #63349A); color: #fff; padding: 10px 18px; border-radius: 999px; font-size: .9rem; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
 
+
+/* =====================================================================
+ * ChatGPT案（v104）：選手画面のデザイン「CORE DASH」
+ *   選手の画面だけに効かせる（スタッフ画面＝body.is-staff と、PDFの印刷中＝body.printing には効かせない）
+ *   対象：ホーム・トレーニング・コンディション・記録・身体データ・マイページ（と、その下のバー・上の帯）
+ * ===================================================================== */
+/* ChatGPT案：色（昼） */
+body:not(.is-staff):not(.printing) {
+  --color-bg: #F4F2F6; --color-paper: #FFFFFF; --color-surface: #F4F2F6; --color-text: #28222F;
+  --line: #EFEAF3; --line-strong: #E6DFEC; --rule: #28222F; --label: #716879;
+  --color-neutral-700: #716879; --color-neutral-900: #28222F; --color-divider: #E6DFEC;
+  --color-accent: #63349A; --color-accent-700: #63349A; --color-accent-100: #F1EAF8; --color-accent-200: #DCCBF2;
+  --nav-bg: #FFFFFF; --nav-text: #8A8193; --nav-on: #63349A; --bar-bg: #28222F;
+  --core-r: 16px;          /* カードの角の丸さ（全画面でそろえる） */
+  --core-pad: 16px;        /* カードの内側の余白 */
+  --core-cond: #C9B3E6;    /* 記録のカレンダーのコンディションの印（薄紫） */
+  background-color: var(--color-bg); color: var(--color-text);
+}
+/* ChatGPT案：色（夜）。塗りのボタンは白い文字が読めるよう少し濃い紫、文字・枠・選択は明るい紫 #B58AE2 */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body:not(.is-staff):not(.printing) {
+  --color-bg: #15121B; --color-paper: #231E2B; --color-surface: #2C2636; --color-text: #F7F4FA;
+  --line: rgba(255,255,255,0.08); --line-strong: #3A3244; --rule: #D9D2E2; --label: #B9B0C3;
+  --color-neutral-100: #231E2B; --color-neutral-200: #2C2636; --color-neutral-300: #3A3244;
+  --color-neutral-700: #B9B0C3; --color-neutral-900: #F7F4FA; --color-divider: #3A3244;
+  --color-accent: #7E4FC4; --color-accent-700: #B58AE2; --color-accent-100: #31263F; --color-accent-200: #4A3864;
+  --nav-bg: #231E2B; --nav-text: #9D94A8; --nav-on: #B58AE2; --bar-bg: #2C2636; --core-cond: #6E5590;
+} }
+:root[data-theme="dark"] body:not(.is-staff):not(.printing) {
+  --color-bg: #15121B; --color-paper: #231E2B; --color-surface: #2C2636; --color-text: #F7F4FA;
+  --line: rgba(255,255,255,0.08); --line-strong: #3A3244; --rule: #D9D2E2; --label: #B9B0C3;
+  --color-neutral-100: #231E2B; --color-neutral-200: #2C2636; --color-neutral-300: #3A3244;
+  --color-neutral-700: #B9B0C3; --color-neutral-900: #F7F4FA; --color-divider: #3A3244;
+  --color-accent: #7E4FC4; --color-accent-700: #B58AE2; --color-accent-100: #31263F; --color-accent-200: #4A3864;
+  --nav-bg: #231E2B; --nav-text: #9D94A8; --nav-on: #B58AE2; --bar-bg: #2C2636; --core-cond: #6E5590;
+}
+/* ChatGPT案：文字の強弱（見出し・本文・補助） */
+body:not(.is-staff) .hcard-head .kicker, body:not(.is-staff) .mp-h, body:not(.is-staff) .hist-calcard .kicker { font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; color: var(--label); }
+body:not(.is-staff) .muted.small, body:not(.is-staff) .small.muted { font-size: 0.82rem; }
+
+/* ---------- ChatGPT案：① ホーム（CORE DASH） ---------- */
+body[data-view="home"]:not(.is-staff) .hcard { border-radius: var(--core-r); padding: var(--core-pad); border-color: var(--line-strong); }
+/* v104b：上の段に「今日のトレーニング」「今日のコンディション」を同じ大きさで横に並べる（スマホでも横並び） */
+.home-main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px; align-items: stretch; }
+body[data-view="home"]:not(.is-staff) .home-main > .home-tile { margin: 0; padding: 14px 12px; border: 2px solid var(--color-accent); display: flex; flex-direction: column; min-height: 190px; }
+.home-tile .hcard-head { margin-bottom: 6px; }
+.home-tile .hcard-head .kicker { color: var(--color-accent-700) !important; font-size: 0.8rem !important; }
+.home-tile .today-title { font-size: 1.35rem; font-weight: 900; line-height: 1.25; }
+.home-tile .today-title.today-done { font-size: 1.05rem; }
+.home-tile .today-sub { display: block; font-size: 1rem; font-weight: 700; }
+.home-tile .tile-note { margin: 4px 0 8px; }
+.home-tile .tile-state { margin: 2px 0 0; }
+.home-tile > .btn.block { margin-top: auto; min-height: 48px; }
+.home-tile .cond-vals-tile { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
+.home-tile .cond-vals-tile > div { padding: 6px 2px; }
+.home-tile .cond-vals-tile b { font-size: 1.25rem; }
+.home-menu .today-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.home-menu .today-row b { font-size: 1.05rem; }
+@media (max-width: 380px) { .home-main { gap: 8px; } body[data-view="home"]:not(.is-staff) .home-main > .home-tile { padding: 12px 10px; } .home-tile .today-title { font-size: 1.2rem; } }
+/* コーチの吹き出し */
+body[data-view="home"]:not(.is-staff) .home-hello .bubble { background: var(--color-paper); border: 1px solid var(--line-strong); border-radius: 14px; padding: 10px 14px; }
+@media (min-width: 768px) {   /* タブレット・PC：上の2枚は横幅いっぱい、その下は今までどおり2列 */
+  body[data-view="home"]:not(.is-staff) .home-grid > .home-main { grid-column: 1 / -1; }
+}
+
+/* ---------- ChatGPT案：② トレーニング（FOCUS） ---------- */
+body[data-view="session"]:not(.is-staff) .sess-main > *, body[data-view="session"]:not(.is-staff) .sess-side > .group,
+body[data-view="session"]:not(.is-staff) .wrap > .group { border-radius: var(--core-r); }
+body[data-view="session"]:not(.is-staff) .ex-card.current .ex-name { font-size: 1.45rem; font-weight: 900; line-height: 1.3; }
+/* 休憩タイマーの枠（いつも出す。下のバーのタイマーは隠す） */
+body[data-view="session"]:not(.is-staff) .dock #timer, body[data-view="session"]:not(.is-staff) .dock [data-slot="timer"] { display: none; }
+body[data-view="session"]:not(.is-staff) .dock.mode-session .dock-hint { color: #fff; }
+.sess-timer { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border-radius: 12px; min-height: 56px;
+  background: var(--color-surface); border: 1px solid var(--line-strong); }
+.sess-timer.idle { color: var(--color-neutral-700); font-size: 0.9rem; }
+.sess-timer.idle .st-ic { display: inline-flex; color: var(--color-accent-700); }
+.sess-timer.on { background: var(--color-accent-100); border-color: var(--color-accent); }
+.sess-timer .st-ring { --p: 100%; flex: none; width: 52px; height: 52px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: conic-gradient(var(--color-accent) var(--p), var(--line-strong) 0); }
+.sess-timer .st-time { width: 42px; height: 42px; border-radius: 50%; background: var(--color-paper); display: flex; align-items: center; justify-content: center;
+  font-weight: 900; font-size: 0.95rem; font-variant-numeric: tabular-nums; color: var(--color-text); }
+.sess-timer .st-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.sess-timer .st-label { font-weight: 900; color: var(--color-accent-700); }
+.sess-timer .btn.small { min-height: 44px; padding: 4px 12px; }
+/* セットの進み具合 */
+.set-dots { display: flex; align-items: center; gap: 6px; margin: 10px 0 4px; }
+.set-dots span { width: 22px; height: 8px; border-radius: 999px; background: var(--line-strong); }
+.set-dots span.done { background: var(--color-accent); }
+.set-dots span.now { background: transparent; box-shadow: inset 0 0 0 2px var(--color-accent); }
+.set-dots b { margin-left: 4px; font-size: 0.86rem; color: var(--color-neutral-700); }
+/* 今のセットをはっきり、入力欄を大きく */
+body[data-view="session"]:not(.is-staff) .set-row { border-radius: 12px; padding: 6px 4px; }
+body[data-view="session"]:not(.is-staff) .set-row.now { background: var(--color-accent-100); box-shadow: inset 3px 0 0 var(--color-accent); }
+body[data-view="session"]:not(.is-staff) .set-row.now .set-no { color: var(--color-accent-700); font-weight: 900; }
+body[data-view="session"]:not(.is-staff) .num input { font-size: max(16px, 1.15rem); min-height: 44px; font-weight: 700; }
+body[data-view="session"]:not(.is-staff) .step { min-width: 36px; height: 44px; border-radius: 10px; font-size: 1.1rem; }
+body[data-view="session"]:not(.is-staff) .check { width: 48px; height: 48px; }
+/* つぎにやる種目：名前と予定（回数×セット） */
+body[data-view="session"]:not(.is-staff) .next-pills .btn { flex-direction: column; gap: 0; line-height: 1.25; padding: 8px 14px; }
+.next-plan { font-size: 0.75rem; font-weight: 500; color: var(--color-neutral-700); }
+body[data-view="session"]:not(.is-staff) #addName { font-size: 16px; }
+
+/* ---------- ChatGPT案：③ コンディション ---------- */
+body[data-view="condition"]:not(.is-staff) .wrap > .group { background: transparent; border: none; padding: 0; }
+body[data-view="condition"]:not(.is-staff) .cond-top { background: var(--color-paper); border: 1px solid var(--line-strong); border-radius: var(--core-r); padding: 4px 6px; margin-bottom: 10px; }
+.cond-lead { margin: 4px 2px 2px; font-weight: 700; }
+body[data-view="condition"]:not(.is-staff) .wrap > .group > .sec { background: var(--color-paper); border: 1px solid var(--line-strong); border-radius: var(--core-r); padding: 14px; margin: 0 0 12px; }
+body[data-view="condition"]:not(.is-staff) .cond-item.has { border-color: var(--color-accent); }
+body[data-view="condition"]:not(.is-staff) .cond-scale { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }   /* v104b：1〜10を横一列（幅が狭いぶん縦を高く） */
+body[data-view="condition"]:not(.is-staff) .cond-scale button { min-height: 52px; min-width: 0; width: auto; padding: 0; border-radius: 10px; font-size: 1.05rem; font-weight: 700; }
+body[data-view="condition"]:not(.is-staff) .cond-scale button.on { background: var(--color-accent); color: #fff; box-shadow: 0 0 0 2px var(--color-accent); }
+body[data-view="condition"]:not(.is-staff) #condWeight { font-size: 16px; min-height: 48px; }
+body[data-view="condition"]:not(.is-staff) .cond-comment { width: 100%; font-size: 16px; }
+
+/* ---------- ChatGPT案：④ 記録（カレンダー中心） ---------- */
+body[data-view="history"]:not(.is-staff) .hist-col > :is(.group, .card), body[data-view="history"]:not(.is-staff) .wrap > .group { border-radius: var(--core-r); }
+.hist-kind { margin: 0 0 10px; }
+.hist-kind .tab { flex: 1; min-height: 44px; }
+/* 印：トレーニング＝紫（塗り）、コンディション＝薄紫（下の点）、両方＝両方 */
+body[data-view="history"]:not(.is-staff) .hist-day.has-cond::after { content: ''; position: absolute; left: 50%; bottom: 3px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--core-cond); }
+body[data-view="history"]:not(.is-staff) .hist-day.done.has-cond::after { background: #fff; box-shadow: 0 0 0 1.5px var(--core-cond); }
+body[data-view="history"]:not(.is-staff) .hist-day.cond-only { background: var(--color-accent-100); color: var(--color-text); }
+body[data-view="history"]:not(.is-staff) .hist-day { position: relative; min-height: 44px; }
+body[data-view="history"]:not(.is-staff) .hist-day.sel { box-shadow: 0 0 0 2px var(--color-paper), 0 0 0 4px var(--color-accent-700); }
+.hist-listbtn { margin: 4px 0 12px; }
+.hist-slist { list-style: none; margin: 0; padding: 0; }
+.hist-srow { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 8px 4px; border: none; border-bottom: 1px solid var(--line); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.hist-srow.sel { background: var(--color-accent-100); }
+.hist-sdate { flex: none; width: 3.2em; font-weight: 700; }
+.hist-sname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- ChatGPT案：⑤ 身体データ（アプリの中の表示だけ。PDF・フィジカルレポートの印刷には効かせない） ---------- */
+body[data-view="body"]:not(.is-staff) .wrap > .report-card { border-radius: var(--core-r); border-top-width: 1px; border: 1px solid var(--line-strong); }
+body[data-view="body"]:not(.is-staff) .wrap .report-section-title { font-size: 0.95rem; font-weight: 900; margin-top: 18px; }
+body[data-view="body"]:not(.is-staff) .wrap .report-metric { border-radius: 14px; }
+body[data-view="body"]:not(.is-staff) .wrap .report-metric-value { font-size: 1.7rem; font-weight: 900; }
+body[data-view="body"]:not(.is-staff) .wrap .report-diff { font-weight: 700; }
+
+/* ---------- ChatGPT案：⑥ マイページ（シンプル・1行ずつの一覧） ---------- */
+body[data-view="mypage"]:not(.is-staff) .mp-grid > .group, body[data-view="mypage"]:not(.is-staff) .wrap > .group { border-radius: var(--core-r); }
+body[data-view="mypage"]:not(.is-staff) #mpProfile .line-table td { padding-top: 6px; padding-bottom: 6px; }
+body[data-view="mypage"]:not(.is-staff) :is(#mpSettings, #mpSupport) > .btn.sub.block,
+body[data-view="mypage"]:not(.is-staff) #mpSettings .mp-pin-box > summary {
+  justify-content: flex-start; text-align: left; box-shadow: none; border-radius: 0 !important; margin: 0; min-height: 52px; padding: 10px 4px;
+  border-bottom: 1px solid var(--line); color: var(--color-text); font-weight: 700; }
+body[data-view="mypage"]:not(.is-staff) :is(#mpSettings, #mpSupport) > .btn.sub.block::after,
+body[data-view="mypage"]:not(.is-staff) #mpSettings .mp-pin-box > summary::after { content: '›'; margin-left: auto; font-size: 1.3rem; color: var(--color-neutral-700); }
+body[data-view="mypage"]:not(.is-staff) :is(#mpSettings, #mpSupport) .btn .ic { color: var(--color-accent-700); }
+.mp-pin-box > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.mp-pin-box > summary::-webkit-details-marker { display: none; }
+.mp-pin-box[open] > summary::after { transform: rotate(90deg); }
+.mp-pin-box .mp-pin input { font-size: 16px; }
+
+/* ---------- ChatGPT案：共通（下のバー・横にはみ出さない） ---------- */
+body:not(.is-staff) { overflow-x: hidden; }
+/* ChatGPT案：記録の切り替えのボタンは1行に収める */
+.hist-kind .tab { white-space: nowrap; font-size: 0.86rem; padding-left: 4px; padding-right: 4px; }
+/* ChatGPT案：回数の欄（2けた）が切れないように少し広く */
+body[data-view="session"]:not(.is-staff) .num.reps { flex: 0 0 64px; }
+body[data-view="session"]:not(.is-staff) .step { min-width: 32px; }
+/* ChatGPT案（v104b）：記録の一覧（カレンダーと切り替え） */
+.hist-listview .hist-title { font-size: 1rem; }
+.hist-listview > .group { margin-bottom: 12px; }
+/* ChatGPT案（v104b）：身体データの「前回との比較」（最新の測定結果と同じくらいの強さ） */
+.body-compare { border: 1px solid var(--line-strong); border-radius: 14px; padding: 10px 12px; background: var(--color-paper); }
+.body-compare table { width: 100%; }
+.body-compare th, .body-compare td { padding: 8px 4px; }
+.body-compare thead th { font-size: 0.8rem; color: var(--color-neutral-700); font-weight: 700; }
+.body-compare thead th small { display: block; font-weight: 500; }
+.body-compare tbody th { text-align: left; font-weight: 700; }
+.body-compare tbody td b { font-size: 1.15rem; }
+/* ChatGPT案（v104b）：トレーニングのタブ。チームのDay（紫の印）と自分のメニュー（薄紫の印）を見分けやすく */
+body:not(.is-staff) .tr-menu { border-left: 5px solid var(--color-accent); }
+body:not(.is-staff) .tr-mymenu { border-left: 5px solid var(--core-cond); }
+body:not(.is-staff) .tr-blank { border-left: 5px solid var(--line-strong); }
+body:not(.is-staff) .tr-menu .hcard-head .kicker::before { content: 'チーム'; margin-right: 6px; padding: 1px 8px; border-radius: 999px; background: var(--color-accent); color: #fff; font-size: 0.72rem; letter-spacing: 0; }
+body:not(.is-staff) .tr-mymenu .sec-head h2::before { content: '自分'; margin-right: 6px; padding: 1px 8px; border-radius: 999px; background: var(--core-cond); color: #28222F; font-size: 0.72rem; letter-spacing: 0; }
+
+/* ChatGPT案（v104b）：上の2枚の見出しは1行に収める */
+.home-tile .hcard-head .kicker { letter-spacing: 0 !important; white-space: nowrap; font-size: 0.76rem !important; }

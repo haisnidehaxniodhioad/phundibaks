@@ -13,6 +13,9 @@ var History = {
   selected: '',      // 下に詳しく出している日（'yyyy-MM-dd'）
   addOpen: '',       // 記録がある日で「メニューを追加」を押して、メニューのボタンを出している日
   WEEK: ['月', '火', '水', '木', '金', '土', '日'],   // カレンダーは月曜はじまり
+  kind: 'all',       // v104：表示の切り替え（all＝すべて／training＝トレーニング／condition＝コンディション）。表示だけで、データは変えない
+  listOpen: false,   // v104：「記録一覧を見る」で、この月の一覧を開いているか
+  KINDS: [['all', 'すべて'], ['training', 'トレーニング'], ['condition', 'コンディション']],
 
   /** 記録の画面を開く。after: 表示し終わったあとにすること（音声で開いたときの読み上げなど） */
   show: function (month, after) {
@@ -77,7 +80,21 @@ var History = {
       }).join('') + '</div></div>';
     // 月の切り替え
     // カレンダーと、選んだ日の記録は1枚にまとめる（v30）
-    html += '<div class="hist-grid"><div class="hist-col"><div class="group hist-calcard"><div class="hist-month">' +
+    var K = History.kind, showT = K !== 'condition', showC = K !== 'training';   // v104：表示する記録の種類
+    var kindTabs = '<div class="tabs hist-kind" role="radiogroup" aria-label="表示する記録">' + History.KINDS.map(function (x) {
+        return '<button class="tab' + (K === x[0] ? ' on' : '') + '" data-hist-kind="' + x[0] + '" role="radio" aria-checked="' + (K === x[0]) + '">' + x[1] + '</button>';
+      }).join('') + '</div>';
+    if (History.listOpen) {   // v104b：「記録一覧を見る」で、カレンダーの代わりに時系列の一覧に切り替える（「カレンダーに戻る」で戻る）
+      html += '<div class="hist-listview"><div class="group hist-calcard">' + kindTabs +
+        '<div class="hist-month"><button class="btn ghost hist-nav" data-hist-month="' + History.shift(d.month, -1) + '"' + (d.month <= d.fyStart ? ' disabled' : '') + ' aria-label="前の月">‹</button>' +
+        '<div class="hist-title">' + y + '年' + m + '月の記録一覧</div>' +
+        '<button class="btn ghost hist-nav" data-hist-month="' + History.shift(d.month, 1) + '"' + (d.month >= d.current ? ' disabled' : '') + ' aria-label="次の月">›</button></div>' +
+        '<button class="btn sub btn-pill block hist-listbtn" data-hist-list="1">' + Icon('calendar', 18) + 'カレンダーに戻る</button></div>' +
+        (showT ? History.sessListHtml() : '') + (showC ? History.condListHtml() : '') + '</div>';
+      app.innerHTML = html;
+      return;
+    }
+    html += '<div class="hist-grid"><div class="hist-col"><div class="group hist-calcard">' + kindTabs + '<div class="hist-month">' +
       '<button class="btn ghost hist-nav" data-hist-month="' + History.shift(d.month, -1) + '"' + (d.month <= d.fyStart ? ' disabled' : '') + ' aria-label="前の月">‹</button>' +
       '<div class="hist-title">' + y + '年' + m + '月</div>' +
       '<button class="btn ghost hist-nav" data-hist-month="' + History.shift(d.month, 1) + '"' + (d.month >= d.current ? ' disabled' : '') + ' aria-label="次の月">›</button></div>';
@@ -95,21 +112,22 @@ var History = {
       var mineOnly = list && list.every(function (s) { return s.type !== 'チーム'; });
       var cond = History.data.conditions && History.data.conditions[key];   // v62：コンディションを記録した日には小さな印
       var liked = History.likedDays()[key];   // v73：スタッフのいいねがある日
-      var cls = 'hist-day' + (list ? ' done' : '') + (mineOnly ? ' mine-only' : '') + (key === today ? ' today' : '') + (key === History.selected ? ' sel' : '') + (key > today ? ' future' : '') + (cond ? ' has-cond' : '') + (liked ? ' has-like' : '');
+      var cls = 'hist-day' + (list && showT ? ' done' : '') + (mineOnly && showT ? ' mine-only' : '') + (key === today ? ' today' : '') + (key === History.selected ? ' sel' : '') + (key > today ? ' future' : '') + (cond && showC ? ' has-cond' : '') + (cond && K === 'condition' ? ' cond-only' : '') + (liked ? ' has-like' : '');
       var addable = History.canAdd(key);   // 記録が無くても、3日前までは押して追加できる
       if (addable && !list) cls += ' addable';
       html += '<button class="' + cls + '" data-hist-day="' + key + '"' + (list || addable || cond ? '' : ' disabled') + '>' +
         '<span class="hist-num">' + day + '</span>' + (liked ? '<span class="hist-like" aria-label="いいねあり">♥</span>' : '') +
-        (list && list.length > 1 ? '<span class="hist-mark">' + list.map(function (s) { return '<i class="' + History.kindClass(s) + '"></i>'; }).join('') + '</span>' : '') +
+        (list && showT && list.length > 1 ? '<span class="hist-mark">' + list.map(function (s) { return '<i class="' + History.kindClass(s) + '"></i>'; }).join('') + '</span>' : '') +
         '</button>';
     }
     html += '</div>';
-    html += '<div class="hist-legend muted small"><span><i class="team"></i>チームメニュー</span><span><i class="mine"></i>自分のメニュー・白紙</span><span><i class="cond"></i>コンディション</span><span><i class="add"></i>追加できる日（' + MAX_BACKDATE_DAYS + '日前まで）</span><span><b class="hist-like-legend">♥</b>スタッフのいいね</span></div>';
+    html += '<div class="hist-legend muted small">' + (showT ? '<span><i class="team"></i>チームメニュー</span><span><i class="mine"></i>自分のメニュー・白紙</span>' : '') +
+      (showC ? '<span><i class="cond"></i>コンディション</span>' : '') + '<span><i class="add"></i>追加できる日（' + MAX_BACKDATE_DAYS + '日前まで）</span><span><b class="hist-like-legend">♥</b>スタッフのいいね</span></div>';
     html += '</div></div><div class="hist-col">';
     // 選んだ日の詳しい記録（v62：前後の記録のある日へ移れる）
-    html += History.dayNavHtml() + History.detailHtml(History.selected, days[History.selected]);
-    // v62：この月のコンディションの一覧（新しい順。押すとその日を選ぶ）
-    html += History.condListHtml();
+    html += History.dayNavHtml() + (K === 'condition' ? History.condDetailHtml(History.selected) : History.detailHtml(History.selected, days[History.selected]));
+    // v104：この月の一覧は「記録一覧を見る」を押したときだけ出す（トレーニング＝この月のトレーニング、コンディション＝v62 の一覧）
+    html += '<button class="btn sub btn-pill block hist-listbtn" data-hist-list="1">' + Icon('file', 18) + '記録一覧を見る</button>';
     html += '</div></div>';
     app.innerHTML = html;
   },
@@ -138,7 +156,7 @@ var History = {
 
   /** v62：記録（トレーニングかコンディション）のある日の一覧（古い順） */
   recordDays: function () {
-    var map = History.trainedDays(), c = (History.data && History.data.conditions) || {};
+    var map = History.kind === 'condition' ? {} : History.trainedDays(), c = History.kind === 'training' ? {} : ((History.data && History.data.conditions) || {});   // v104：表示中の種類だけ
     Object.keys(c).forEach(function (k) { if (k.slice(0, 7) === History.data.month) map[k] = map[k] || []; });
     return Object.keys(map).sort();
   },
@@ -165,9 +183,30 @@ var History = {
     return html;
   },
 
+  /** v104：「コンディション」の表示のときの、選んだ日の内容（その日のコンディションだけ） */
+  condDetailHtml: function (date) {
+    var c = History.data && History.data.conditions && History.data.conditions[date];
+    if (!date || (!c && !History.canAdd(date))) return '<div class="card muted">' + 'コンディションの印がある日をタップすると、その日の内容が出るよ。' + '</div>';
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(date), wd = '日月火水木金土'.charAt(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getDay());
+    return '<div class="card hist-detail"><h2>' + Number(m[2]) + '月' + Number(m[3]) + '日（' + wd + '）</h2>' +
+      (c ? '' : '<p class="muted small">この日のコンディションの記録はまだないよ。</p>') + History.condHtml(date).replace(' style="margin-top:18px"', '') + '</div>';
+  },
+  /** v104：この月のトレーニングの一覧（新しい順。押すとその日を選ぶ） */
+  sessListHtml: function () {
+    var ss = ((History.data && History.data.sessions) || []).slice().reverse();
+    var html = '<div class="group hist-sesslist"><h2>この月のトレーニング</h2>';
+    if (!ss.length) return html + '<p class="muted small">この月のトレーニングの記録はまだないよ。</p></div>';
+    return html + '<ul class="hist-slist">' + ss.map(function (s) {
+      return '<li><button class="hist-srow' + (s.date === History.selected ? ' sel' : '') + '" data-hist-day="' + s.date + '"><span class="hist-sdate">' + Number(s.date.slice(5, 7)) + '/' + Number(s.date.slice(8)) + '</span>' +
+        '<span class="hist-badge ' + History.kindClass(s) + '">' + esc(History.kindLabel(s)) + '</span><span class="hist-sname">' + esc(History.title(s)) + '</span>' +
+        '<span class="muted small">' + s.items.length + '種目</span>' + Icon('right', 16) + '</button></li>';
+    }).join('') + '</ul></div>';
+  },
+
   /** 選んだ日の記録（種目とセット） */
   /** その日のコンディション（v33）。記録が無ければ、3日前までなら「記録する」ボタン */
   condHtml: function (date) {
+    if (History.kind === 'training') return '';   // v104：「トレーニング」の表示のときは出さない
     var c = History.data && History.data.conditions && History.data.conditions[date];
     if (c) return '<h2 style="margin-top:18px">コンディション</h2>' + Condition.tableHtml(c) + History.likeHtml('condition', date);   // v73：いいね
     return History.canAdd(date) ? '<button class="btn ghost block" data-act="condOpenDate" data-date="' + date + '">この日のコンディションを記録する</button>' : '';
@@ -262,12 +301,17 @@ app.addEventListener('click', function (e) {
   if (S.view !== 'history') return;
   var mBtn = e.target.closest('[data-hist-month]');
   if (mBtn && !mBtn.disabled) { History.show(mBtn.dataset.histMonth); return; }
+  var kBtn = e.target.closest('[data-hist-kind]');   // v104：表示の切り替え
+  if (kBtn) { History.kind = kBtn.dataset.histKind; History.render(); return; }
+  var lBtn = e.target.closest('[data-hist-list]');   // v104：記録一覧を見る・閉じる
+  if (lBtn) { History.listOpen = !History.listOpen; History.render(); window.scrollTo(0, 0); return; }
   var aBtn = e.target.closest('[data-hist-add]');
   if (aBtn) { History.addOpen = aBtn.dataset.histAdd; History.render(); return; }
   var dBtn = e.target.closest('[data-hist-day]');
   if (dBtn && !dBtn.disabled) {
     History.selected = dBtn.dataset.histDay;
     History.addOpen = '';
+    History.listOpen = false;   // v104b：一覧から押したときは、カレンダーに戻ってその日の記録を出す
     History.render();
     var det = document.querySelector('.hist-detail');
     if (det && det.scrollIntoView) det.scrollIntoView({ behavior: 'smooth', block: 'start' });

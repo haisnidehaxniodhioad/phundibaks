@@ -8,7 +8,7 @@
  * トレーニング中の記録（draft）は端末に一時保存するので、画面を閉じても続きから再開できる。
  */
 // アプリの版（画面の右上やログイン画面に表示される。更新が反映されたかの確認に使う）
-var APP_VERSION = 'v103 2026-12-02';
+var APP_VERSION = 'v104b 2026-12-02';
 // 利用者に見せるアプリの名前（v59）。config.js の APP_NAME は変えずに残し、画面の表示にはこちらを使う
 var BRAND = 'RIKKIO CORE';   // v103：アプリの名前（ログイン画面の見出し）。ロゴの「RIKKIO」（チーム名）は変えない
 /** v97：チームのロゴ（assets/logo。斜体。keke さんの指定で枠あり＝C・枠なし＝D だけを使う）
@@ -214,33 +214,40 @@ function renderHome(notice, warning) {
   }
   html += '<div class="home-grid">';
 
-  // ① 今日のトレーニング（いちばん目立たせる）
+  // v104b：上の段に「今日のトレーニング」と「今日のコンディション」を同じ大きさで横に並べる（どちらもすぐ操作できる）。
+  //   種目の一覧は、その下の「今日のメニュー」に移した（表示する情報は前と同じ）
+  var c = h.condition, tile = '', menu = '';
   if (first) {
     var d0 = findDay(first), items = applySavedOrder(d0.items, d0.day);
-    html += '<section class="hcard home-today"><div class="hcard-head"><span class="kicker">今日のトレーニング</span>' +
+    tile = '<section class="hcard home-today home-tile"><div class="hcard-head"><span class="kicker">今日のトレーニング</span></div>' +
+      '<div class="today-title">Day' + d0.day + (d0.dayName ? '<span class="today-sub">' + esc(d0.dayName) + '</span>' : '') + '</div>' +
+      '<p class="muted small tile-note">' + items.length + '種目</p>' +
+      '<button class="btn btn-pill block" data-act="startDay" data-day="' + d0.day + '">' + Icon('play', 20) + '始める</button></section>';
+    menu = '<section class="hcard home-menu"><div class="hcard-head"><span class="kicker">今日のメニュー</span>' +
       '<button class="btn ghost small" data-act="trainingTab">ほかのDay' + Icon('right', 16) + '</button></div>' +
-      '<div class="today-row"><div class="today-title">Day' + d0.day + (d0.dayName ? '　' + esc(d0.dayName) : '') + '</div>' +
+      '<div class="today-row"><b>Day' + d0.day + (d0.dayName ? '　' + esc(d0.dayName) : '') + '</b>' +
       '<button class="btn ghost icon-btn" data-act="speakSuggest" aria-label="メニューを読み上げる">' + Icon('speaker', 22) + '</button></div>' +
       '<p class="muted small">' + esc(h.suggestion.reason) + '</p>' +
       '<table class="today-items line-table"><tbody>' + items.slice(0, 4).map(function (it) {
         return '<tr><td class="name">' + esc(it.name) + '</td><td class="r">' + (it.reps ? esc(it.reps) + ' × ' + esc(it.sets || 1) : '') + '</td></tr>';
-      }).join('') + '</tbody></table>' + (items.length > 4 ? '<p class="muted small">＋' + (items.length - 4) + '種目</p>' : '') +
-      '<button class="btn btn-pill big block" data-act="startDay" data-day="' + d0.day + '">' + Icon('play', 22) + 'トレーニングを始める</button></section>';
+      }).join('') + '</tbody></table>' + (items.length > 4 ? '<p class="muted small">＋' + (items.length - 4) + '種目</p>' : '') + '</section>';
   } else if (h.days.length) {
-    html += '<section class="hcard home-today"><div class="hcard-head"><span class="kicker">今日のトレーニング</span></div>' +
-      '<div class="today-title">今週のメニューは全部できたね！</div><p class="muted small">もう一度やるときや自分のメニューは、トレーニングのタブから始められるよ。</p>' +
-      '<button class="btn sub btn-pill block" data-act="trainingTab">ほかのDay・自分のメニュー</button></section>';
-  } else {
-    html += '<section class="hcard home-today">' + MyMenu.homeCard() + '</section>';   // チームのメニューが無い選手
+    tile = '<section class="hcard home-today home-tile"><div class="hcard-head"><span class="kicker">今日のトレーニング</span></div>' +
+      '<div class="today-title today-done">今週は全部できたね！</div><p class="muted small tile-note">もう一度やるときや自分のメニューは、トレーニングのタブから始められるよ。</p>' +
+      '<button class="btn sub btn-pill block" data-act="trainingTab">ほかのメニュー</button></section>';
+  } else {   // チームのメニューが無い選手：上は「トレーニングのタブへ」、下に自分のメニュー
+    tile = '<section class="hcard home-today home-tile"><div class="hcard-head"><span class="kicker">今日のトレーニング</span></div>' +
+      '<p class="muted small tile-note">自分のメニューや白紙から始められるよ。</p><button class="btn btn-pill block" data-act="trainingTab">' + Icon('play', 20) + '始める</button></section>';
+    menu = '<section class="hcard home-menu">' + MyMenu.homeCard() + '</section>';
   }
-
   // ② コンディション
-  var c = h.condition;
-  html += '<section class="hcard home-cond"><div class="hcard-head"><span class="kicker">今日のコンディション</span>' +
-    (c ? '<button class="btn ghost small" data-act="condOpen">直す</button>' : '') + '</div>' +
-    (c ? '<div class="cond-vals">' + [['疲労（全身）', c.whole], ['上半身', c.upper], ['下半身', c.lower], ['動きやすさ', c.perf]].map(function (x) {
-      return '<div><b>' + (x[1] === '' ? '-' : esc(x[1])) + '</b><span>' + x[0] + '</span></div>'; }).join('') + '</div>'
-      : '<p class="muted small"><span class="tag off">未入力</span> 疲れ具合と動きやすさを記録しよう。</p><button class="btn sub btn-pill block" data-act="condOpen">いま入力する</button>') + '</section>';
+  var condTile = '<section class="hcard home-cond home-tile"><div class="hcard-head"><span class="kicker">今日のコンディション</span></div>' +
+    (c ? '<div class="cond-vals cond-vals-tile">' + [['全身', c.whole], ['上半身', c.upper], ['下半身', c.lower], ['動き', c.perf]].map(function (x) {
+      return '<div><b>' + (x[1] === '' ? '-' : esc(x[1])) + '</b><span>' + x[0] + '</span></div>'; }).join('') + '</div>' +
+      '<button class="btn sub btn-pill block" data-act="condOpen">直す</button>'
+      : '<p class="tile-state"><span class="tag off">未入力</span></p><p class="muted small tile-note">疲れ具合と動きやすさを記録しよう。</p>' +
+      '<button class="btn btn-pill block" data-act="condOpen">入力する</button>') + '</section>';
+  html += '<div class="home-main">' + tile + condTile + '</div>' + menu;
 
   // ③ 今週の実施（Dayのスタンプ）
   if (h.days.length) {
@@ -461,6 +468,7 @@ function renderSession() {
   } else {
     html += '<p class="muted">下の欄から種目を追加してください。</p>';
   }
+  html += '<div class="sess-timer idle" id="sessTimer" aria-live="polite"></div>';   // v104：休憩タイマーの枠（いつも出す。中身は Timer.renderTop）
   html += '</div>';
 
   // v61：今の種目（sess-main）と、つぎ・終わった種目・追加（sess-side）。768px以上は左に種目、右に今の種目
@@ -481,7 +489,9 @@ function renderSession() {
       (dr.items.length > 1 ? '<button class="btn ghost small" data-act="toggleReorder">' + (S.reorder ? '入れ替えを閉じる' : '順番を入れ替える') + '</button>' : '') + '</div>';
     if (S.reorder) html += reorderList();
     else html += '<div class="next-pills">' + rest.map(function (i) {
-      return '<button class="btn sub btn-pill" data-act="pickNext" data-i="' + i + '">' + esc(dr.items[i].name) + '</button>';
+      var pl = dr.items[i].planned;   // v104：予定（回数×セット）も出して、選ぶときに確かめられるように
+      return '<button class="btn sub btn-pill" data-act="pickNext" data-i="' + i + '">' + esc(dr.items[i].name) +
+        (pl && pl.reps ? '<small class="next-plan">' + esc(pl.reps) + '回×' + esc(pl.sets) + '</small>' : '<small class="next-plan">' + dr.items[i].sets.length + 'セット</small>') + '</button>';
     }).join('') + '</div>';
     html += '</section>';
   } else if (S.reorder) {
@@ -509,6 +519,7 @@ function renderSession() {
     S.home.exercises.map(function (e) { return '<option value="' + esc(e.name) + '">'; }).join('') + '</datalist></div></div>';
   html += '</div></div>';   // sess-side・sess-grid
   app.innerHTML = html;
+  Timer.renderTop();   // v104：描き直したあとも、休憩タイマーの枠に今の状態を出す
 }
 
 /** 種目のカード（current：今の種目なら大きく、あとのセット数で励ます） */
@@ -529,6 +540,12 @@ function exerciseCard(i, current) {
     if (tt) html += '<div class="muted small">テンポ ' + esc(it.tempo) + '：' + esc(tt) + '</div>';
   }
   html += '<div class="muted small">前回 ' + (last ? esc(last.sets) + '（' + esc(last.date) + '）' : '記録なし') + '</div>';
+  if (current) {   // v104：セットの進み具合（終わったセット・今のセット）
+    var doneSets = it.sets.length - left;
+    html += '<div class="set-dots" aria-label="' + it.sets.length + 'セット中' + doneSets + 'セット終わり">' + it.sets.map(function (s, j) {
+      return '<span class="' + (s.done ? 'done' : j === nowSet ? 'now' : '') + '"></span>'; }).join('') +
+      '<b>' + doneSets + ' / ' + it.sets.length + 'セット</b></div>';
+  }
   html += '<div class="set-list">';
   it.sets.forEach(function (s, j) {
     html += '<div class="set-row' + (s.done ? ' done' : '') + (j === nowSet ? ' now' : '') + '"><span class="set-no">' + (j + 1) + '</span>' +
@@ -751,7 +768,7 @@ var Timer = {
     // レスト終了は声ではなくチャイムだけで知らせる（読み上げにしたい場合は Speech.speak('レスト終了。' + this.after) を足す）
   },
   addSeconds: function (sec) { this.endAt += sec * 1000; this.total += sec; this.update(); },
-  stop: function () { clearInterval(this.handle); this.handle = null; this.el.innerHTML = ''; },
+  stop: function () { clearInterval(this.handle); this.handle = null; this.el.innerHTML = ''; this.renderTop(); },
   /** 画面の下のバー（dock.js）に、丸い残り時間・「+30秒」「スキップ」を出す。2回目からは数字と輪だけ書き換える */
   render: function () {
     var m = Math.floor(this.left / 60), s = ('0' + (this.left % 60)).slice(-2);
@@ -762,8 +779,39 @@ var Timer = {
     }
     this.el.querySelector('.time').textContent = m + ':' + s;
     this.el.querySelector('.timer-ring').style.setProperty('--p', p + '%');
+    this.renderTop();
+  },
+  /**
+   * v104：トレーニング画面の上の「休憩タイマー」の枠（#sessTimer）。休憩中は残り時間と「+30秒」「スキップ」、
+   *   休憩していないときは案内を出す。下のバーのタイマー（Timer.el）と同じ時間を出す（選手画面では下のバーのタイマーは CSS で隠す）
+   */
+  renderTop: function () {
+    var el = document.getElementById('sessTimer');
+    if (!el) return;
+    if (!this.handle) {
+      el.className = 'sess-timer idle';
+      el.innerHTML = '<span class="st-ic">' + Icon('clock', 20) + '</span><span class="st-msg">セットを終えると、休憩タイマーが始まるよ</span>';
+      return;
+    }
+    if (!el.querySelector('.st-time')) {
+      el.className = 'sess-timer on';
+      el.innerHTML = '<div class="st-ring"><span class="st-time"></span></div><div class="st-text"><span class="st-label">休憩中</span>' +
+        '<span class="st-sub muted small"></span></div><button class="btn sub btn-pill small" data-timer="plus30">+30秒</button>' +
+        '<button class="btn sub btn-pill small" data-timer="skip">スキップ</button>';
+    }
+    var m = Math.floor(this.left / 60), sec = ('0' + (this.left % 60)).slice(-2);
+    el.querySelector('.st-time').textContent = m + ':' + sec;
+    el.querySelector('.st-ring').style.setProperty('--p', Math.round(this.left / Math.max(1, this.total) * 100) + '%');
+    el.querySelector('.st-sub').textContent = this.total + '秒の休憩';
   }
 };
+// v104：上の枠の「+30秒」「スキップ」（下のバーのボタンと同じ働き）
+document.addEventListener('click', function (e) {
+  var t = e.target.closest && e.target.closest('#sessTimer [data-timer]');
+  if (!t) return;
+  if (t.dataset.timer === 'skip') Timer.stop();
+  if (t.dataset.timer === 'plus30') Timer.addSeconds(30);
+});
 // 別のアプリから戻ってきたときに、残り時間をすぐ更新する（過ぎていればアラーム）
 document.addEventListener('visibilitychange', function () { if (!document.hidden && Timer.handle) Timer.update(); });
 Timer.el.addEventListener('click', function (e) {

@@ -62,6 +62,7 @@ var Condition = {
     var html = '<div class="group"><div class="topbar cond-top"><button class="btn ghost" data-cond="back" aria-label="前の画面に戻る（入力した内容は残るよ）">' + Icon('left', 20) + '戻る</button>' +   // v63
       '<span class="kicker">' + Condition.dateLabel(c.date) + 'のコンディション</span>' +
       '<button class="btn ghost" data-act="condLater">あとで</button></div>' +
+      '<p class="cond-lead">今の体の状態を、それぞれ1〜10で選んでね。</p>' +   // v104：上に短い説明
       '<p class="cond-progress' + (doneN === 4 ? ' ok' : '') + '"><b>' + doneN + ' / 4</b> 項目を選んだよ' + (doneN === 4 ? '。下の「コンディションを保存」で保存してね' : '') + '</p>' + msgHtml('error', error);
     Condition.ITEMS.forEach(function (it) {
       var has = c[it.key] >= 1;
