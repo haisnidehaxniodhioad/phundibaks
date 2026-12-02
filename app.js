@@ -8,9 +8,9 @@
  * トレーニング中の記録（draft）は端末に一時保存するので、画面を閉じても続きから再開できる。
  */
 // アプリの版（画面の右上やログイン画面に表示される。更新が反映されたかの確認に使う）
-var APP_VERSION = 'v102b 2026-12-02';
+var APP_VERSION = 'v103 2026-12-02';
 // 利用者に見せるアプリの名前（v59）。config.js の APP_NAME は変えずに残し、画面の表示にはこちらを使う
-var BRAND = 'RIKKIO';
+var BRAND = 'RIKKIO CORE';   // v103：アプリの名前（ログイン画面の見出し）。ロゴの「RIKKIO」（チーム名）は変えない
 /** v97：チームのロゴ（assets/logo。斜体。keke さんの指定で枠あり＝C・枠なし＝D だけを使う）
  *   kind: 'frame'（枠あり）か 'plain'（枠なし）。昼の色は紫、夜の色は白（CSS の .logo-pair で切りかえる） */
 var LOGO_VER = '97';
