@@ -213,7 +213,9 @@ var Guidebook = {
         return '<button class="gb-toc-btn" data-gb="jump" data-v="gb-' + s.id + '"><span>' + (i + 1) + '</span>' + esc(s.h.replace(/：.*$/, '')) + '</button>'; }).join('') + '</nav>' +
       g.sections.map(function (s) {
         return '<section class="group gb-sec" id="gb-' + s.id + '"><h2>' + esc(s.h) + '</h2>' + s.body.map(Guidebook.part).join('') + '</section>';
-      }).join('');
+      }).join('') +
+      // v101：効果音のクレジット（OtoLogic の素材は CC BY 4.0。クレジットの表示が条件）
+      '<p class="gb-credit muted small">レストタイマーの効果音：<a href="https://otologic.jp" target="_blank" rel="noopener">OtoLogic</a>（CC BY 4.0。長さと音量を調整して使用）</p>';
   },
 
   /** 選手：マイページから開く（S.view = 'guide'） */

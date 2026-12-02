@@ -1578,4 +1578,5 @@ body[data-view="phys"] #physMine > .group, #physBoxS > .group { background: var(
 .snd-sw input:focus-visible + .snd-track { outline: 2px solid var(--color-accent, #63349A); outline-offset: 2px; }
 .snd-label { font-size: .9rem; }
 .snd-label b { margin-left: 6px; font-size: .8rem; color: var(--muted, #6B6B75); }
-
+/* v101：使い方の下の効果音のクレジット */
+.gb-credit { text-align: center; margin: 18px 0 8px; }

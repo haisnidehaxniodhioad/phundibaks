@@ -236,12 +236,17 @@ var Speech = {
 };
 
 /**
- * アラーム音（Web Audioで音を作る。音声ファイルは使わない）
- *   Sound.tick()  … 残り3秒からの、やわらかい「ポン」という音
- *   Sound.alarm() … レスト終了のチャイム（ド・ミ・ソ・ドの上がるメロディを2回）
- * メロディを変えたいときは ALARM_MELODY の音の高さ（ヘルツ）と鳴らす時刻（秒）を書き換える。
+ * アラーム音（v101：keke さんが選んだ効果音のファイルを鳴らす）
+ *   Sound.tick()  … 残り3秒からの「カチッ」（assets/sound/tick.mp3）
+ *   Sound.alarm() … レスト終了の「ピピッ」×3（assets/sound/alarm.mp3。約2.6秒）
+ *   効果音：OtoLogic（https://otologic.jp） Clock-Alarm03-01(Mid-Loop)・Clock-Alarm03-07(Button) を、長さと音量を調整して使用（CC BY 4.0）
+ *   音を変えたいときは assets/sound の2つのファイルを同じ名前で置きかえ、SOUND_VER を上げる。
+ *   ファイルが読めないとき（読み込み中・GitHubにフォルダが無いなど）は、前の版の音（下の ALARM_MELODY）を鳴らす。
  * 音が出ないときは、スマホのマナーモード（消音スイッチ）と音量を確認する。
  */
+var SOUND_VER = 1;
+var SOUND_FILES = { alarm: 'alarm.mp3', tick: 'tick.mp3' };
+// 前の版の音（効果音のファイルが読めないときだけ使う）
 var ALARM_MELODY = [
   // [鳴らし始める時刻(秒), 音の高さ(Hz), 長さ(秒)]  C5=523, E5=659, G5=784, C6=1047
   [0.00, 523, 0.5], [0.15, 659, 0.5], [0.30, 784, 0.5], [0.45, 1047, 0.9],
@@ -250,6 +255,7 @@ var ALARM_MELODY = [
 
 var Sound = {
   ctx: null,
+  buf: {}, loading: false,
   prepare: function () {
     try {
       var AC = window.AudioContext || window.webkitAudioContext;
@@ -257,7 +263,31 @@ var Sound = {
       if (!this.ctx) this.ctx = new AC();
       if (this.ctx.state === 'suspended') this.ctx.resume();
       this.note(0, 440, 0.01, 0.0001);   // 無音に近い音を一度鳴らして、音を出せる状態にする
+      this.load();
     } catch (e) { /* 音が出せない端末では何もしない */ }
+  },
+  /** v101：効果音のファイルを1回だけ読み込んで、すぐ鳴らせる形（AudioBuffer）にしておく。assets/sound に無ければ index.html と同じ場所を読む */
+  load: function () {
+    if (this.loading || !this.ctx || !window.fetch) return;
+    this.loading = true;
+    var self = this;
+    Object.keys(SOUND_FILES).forEach(function (k) {
+      var get = function (dir) {
+        return fetch(dir + SOUND_FILES[k] + '?v=' + SOUND_VER).then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); });
+      };
+      get('assets/sound/').catch(function () { return get(''); }).then(function (ab) {
+        // Safari の古い版は decodeAudioData が Promise を返さないので、コールバックの形で呼ぶ
+        return new Promise(function (ok, ng) { self.ctx.decodeAudioData(ab, ok, ng); });
+      }).then(function (b) { self.buf[k] = b; }).catch(function () { /* 読めなければ前の版の音を使う */ });
+    });
+  },
+  /** 読み込んだ効果音を鳴らす。まだ無ければ false（呼んだ側で前の版の音を鳴らす） */
+  playFile: function (k, volume) {
+    if (!this.ctx || !this.buf[k]) return false;
+    var src = this.ctx.createBufferSource(), g = this.ctx.createGain();
+    src.buffer = this.buf[k]; g.gain.value = volume;
+    src.connect(g); g.connect(this.ctx.destination); src.start(this.ctx.currentTime + 0.01);
+    return true;
   },
   /**
    * 鐘やマリンバのような音を1つ鳴らす（基音＋少し高い倍音を重ね、すっと減衰させる）
@@ -280,10 +310,11 @@ var Sound = {
   // v100：アラーム音（残り3秒の音・レスト終了）の ON/OFF。端末に保存（trainingAlarmOn。'0' なら OFF）。OFF でもバイブは鳴る
   on: true,
   setOn: function (on) { this.on = !!on; try { localStorage.setItem('trainingAlarmOn', on ? '1' : '0'); } catch (e) {} },
-  tick: function () { if (!this.on) return; this.prepare(); this.note(0, 880, 0.25, 0.25); },
+  tick: function () { if (!this.on) return; this.prepare(); if (!this.playFile('tick', 0.9)) this.note(0, 880, 0.25, 0.25); },
   alarm: function () {
     if (!this.on) return;
     this.prepare();
+    if (this.playFile('alarm', 1)) return;
     var self = this;
     ALARM_MELODY.forEach(function (n) { self.note(n[0], n[1], n[2], 0.5); });
   }
