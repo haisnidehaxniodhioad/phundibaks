@@ -237,14 +237,14 @@ var Speech = {
 
 /**
  * アラーム音（v101：keke さんが選んだ効果音のファイルを鳴らす）
- *   Sound.tick()  … 残り3秒からの「カチッ」（assets/sound/tick.mp3）
+ *   Sound.tick()  … 残り3秒からの、少し遠くで鳴るような「ピッ」（assets/sound/tick.mp3。v101b で変更）
  *   Sound.alarm() … レスト終了の「ピピッ」×3（assets/sound/alarm.mp3。約2.6秒）
- *   効果音：OtoLogic（https://otologic.jp） Clock-Alarm03-01(Mid-Loop)・Clock-Alarm03-07(Button) を、長さと音量を調整して使用（CC BY 4.0）
+ *   効果音：OtoLogic（https://otologic.jp） Clock-Alarm03-01(Mid-Loop)・Clock-Alarm03-10(Far-Mid-Loop) の最初の1音 を、長さと音量を調整して使用（CC BY 4.0）
  *   音を変えたいときは assets/sound の2つのファイルを同じ名前で置きかえ、SOUND_VER を上げる。
  *   ファイルが読めないとき（読み込み中・GitHubにフォルダが無いなど）は、前の版の音（下の ALARM_MELODY）を鳴らす。
  * 音が出ないときは、スマホのマナーモード（消音スイッチ）と音量を確認する。
  */
-var SOUND_VER = 1;
+var SOUND_VER = 2;
 var SOUND_FILES = { alarm: 'alarm.mp3', tick: 'tick.mp3' };
 // 前の版の音（効果音のファイルが読めないときだけ使う）
 var ALARM_MELODY = [
