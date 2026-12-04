@@ -34,7 +34,7 @@ var MyPage = {
   },
 
   /**
-   * v62：上から プロフィール → 表示モード → サポート → トレーニング・フィジカルのまとめ → コンディションの推移 → 設定（いちばん下）
+   * v106：上から プロフィール → トレーニング → フィジカル → コンディションの推移 → 表示モード → サポート → 設定（いちばん下）
    *   768px以上は2列（style.css の .mp-grid）。今までの部品・id（mpProfile など）・声の操作はそのまま
    */
   render: function (pinMsg) {
@@ -42,10 +42,13 @@ var MyPage = {
     var p = (MyPage.data && MyPage.data.profile) || {};
     var html = '<div class="group mp-top"><div class="topbar"><h1>マイページ</h1><button class="btn ghost" data-act="home">ホームへ</button></div>' +
       '<p class="mp-name"><b>' + esc(p.name || '') + '</b>' + (p.kana ? ' <span class="muted small">' + esc(p.kana) + '</span>' : '') + '</p></div>';
-    html += '<div class="mp-grid">' + MyPage.profileHtml(p) + MyPage.themeHtml() + MyPage.supportHtml() + MyPage.trainingHtml() + MyPage.physicalHtml() +
+    // v104：上にプロフィール → 設定・表示モード・サポート（1行ずつの一覧）→ まとめ の順に
+    // v106（統合指示書）：プロフィール → トレーニング概要 → フィジカル概要 → コンディション推移グラフ → 表示モード → サポート → 設定（いちばん下）
+    html += '<div class="mp-grid">' + MyPage.profileHtml(p) + MyPage.trainingHtml() + MyPage.physicalHtml() +
       '<div class="group" id="mpCondition"><h2 class="mp-h">コンディションの推移</h2>' + CondChart.html() +
       '<p class="muted small">疲労は上ほど疲れていて、点線の8が注意の目安だよ。動きやすさは上ほど良い状態。「3か月」は週ごとの平均だよ。</p></div>' +
-      MyPage.settingsHtml(pinMsg) + '</div>';
+      MyPage.themeHtml() + MyPage.supportHtml() + MyPage.settingsHtml(pinMsg) +
+      '</div>';
     app.innerHTML = html;
   },
 
@@ -105,7 +108,7 @@ var MyPage = {
     if (!b) return html + '<p class="muted">読み込めなかったよ。</p></div>';
     var ib = b.inbody || [], L = ib[ib.length - 1], P = ib[ib.length - 2];
     var d = function (k) { return P && Body.num(L[k]) !== null && Body.num(P[k]) !== null ? ' <span class="muted small">' + Body.diffText(L[k] - P[k]) + '</span>' : ''; };
-    var row = function (label, k, unit) { return '<tr><td>' + label + '</td><td class="r"><b>' + Body.f1(L[k]) + '</b>' + unit + d(k) + '</td></tr>'; };
+    var row = function (label, k, unit) { return '<tr' + (k === 'lbm' || k === 'ffmi' ? ' class="mp-key"' : '') + '><td>' + label + '</td><td class="r"><b>' + Body.f1(L[k]) + '</b>' + unit + d(k) + '</td></tr>'; };
     html += '<table class="line-table"><tbody>';
     if (L) html += '<tr><td colspan="2" class="muted small">InBody　' + esc(Body.dLong(L.date)) + ' 測定' + (P ? '（▲▼は前回との差）' : '') + '</td></tr>' +
       row('体重', 'weight', 'kg') + row('体脂肪率', 'fat', '%') + row('除脂肪体重', 'lbm', 'kg') + row('FFMI', 'ffmi', '') +
@@ -126,13 +129,14 @@ var MyPage = {
       '<button class="btn sub block" data-act="avatarSettings">' + Icon('smiley', 20) + 'コーチの設定（種類・声・話す速さ・画面の色）</button>' +
       '<button class="btn sub block" data-typevoice="1">' + Icon('keyboard', 18) + '文字で話しかける</button>' +
       '<button class="btn sub block mp-column" data-act="column">' + Icon('book', 18) + 'コラム（用語の説明など）を読む</button>' +   // v56（v62：設定のまとまりへ。使い方はサポートへ）
-      '<h3 class="mp-sub">PINの変更</h3>' + (pinMsg || '') +
+      // v104：PINの変更は1行にたたんでおき、押すと開く（メッセージがあるときは開いたまま）
+      '<details class="mp-pin-box"' + (pinMsg ? ' open' : '') + '><summary class="btn sub block">' + Icon('person', 18) + 'PINの変更</summary>' + (pinMsg || '') +
       '<form class="mp-pin" data-mp-form="pin" autocomplete="off">' +
       '<label>今のPIN<input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" id="pinCur" autocomplete="current-password"></label>' +
       '<label>新しいPIN（6けたの数字）<input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" id="pinNew" autocomplete="new-password"></label>' +
       '<label>新しいPIN（もう一度）<input type="password" inputmode="numeric" pattern="[0-9]*" maxlength="6" id="pinNew2" autocomplete="new-password"></label>' +
       '<button class="btn block" type="submit">PINを変更する</button></form>' +
-      '<p class="muted small">111111・123456・121212・生まれた年と月のような、わかりやすいPINは使えないよ。変えたPINは、次にログインするときから使ってね。忘れたときは、スタッフに聞いてね。</p></div>';
+      '<p class="muted small">111111・123456・121212・生まれた年と月のような、わかりやすいPINは使えないよ。変えたPINは、次にログインするときから使ってね。忘れたときは、スタッフに聞いてね。</p></details></div>';
   },
 
   changePin: function () {

@@ -1765,3 +1765,179 @@ body:not(.is-staff) .tr-mymenu .sec-head h2::before { content: '自分'; margin-
 /* v105：新しいロゴ（横長）に合わせた大きさ。ログインは横型、掲示物は少し低く（横に長くなったため） */
 .login-hero h1.login-logo { width: min(100%, 300px); margin: 10px auto 4px; }
 .pst-logo { height: 30px; }   /* 横長のロゴは低めにして、見出しの説明が折り返さないように */
+
+/* =====================================================================
+ * v106 UIリニューアル（統合実装指示書：Premium Technology × Pro Sports Performance）
+ *   選手画面だけ（body:not(.is-staff)。印刷中＝.printing は色の変数を上書きしない）。上の「ChatGPT案」より後ろに書いて上書きする
+ * ===================================================================== */
+/* v106：色（昼）…白・ライトグレーの地、ディープパープル、チャコール */
+body:not(.is-staff):not(.printing) {
+  --color-bg: #F4F4F6; --color-paper: #FFFFFF; --color-surface: #F1F0F4; --color-text: #24212A;
+  --line: #ECEAF0; --line-strong: #E0DDE6; --rule: #24212A; --label: #6B6772;
+  --color-neutral-700: #6B6772; --color-neutral-900: #24212A; --color-divider: #E0DDE6;
+  --color-accent: #4B2789; --color-accent-700: #4B2789; --color-accent-100: #EFEAF7; --color-accent-200: #D9CCEE;
+  --nav-on: #4B2789; --nav-text: #8B8692; --bar-bg: #24212A;
+  --core-r: 12px; --core-pad: 16px; --core-cond: #C4B2E3;
+}
+/* v106：色（夜） */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body:not(.is-staff):not(.printing) {
+  --color-bg: #141218; --color-paper: #1F1C24; --color-surface: #2A2630; --color-text: #F5F3F8;
+  --line: rgba(255,255,255,0.07); --line-strong: #36313D; --rule: #D8D3DF; --label: #B3ADBB;
+  --color-neutral-100: #1F1C24; --color-neutral-200: #2A2630; --color-neutral-300: #36313D;
+  --color-neutral-700: #B3ADBB; --color-neutral-900: #F5F3F8; --color-divider: #36313D;
+  --color-accent: #6E45B5; --color-accent-700: #B999E8; --color-accent-100: #2C2438; --color-accent-200: #45375C;
+  --nav-bg: #1F1C24; --nav-on: #B999E8; --nav-text: #958F9E; --bar-bg: #2A2630; --core-cond: #6B5590;
+} }
+:root[data-theme="dark"] body:not(.is-staff):not(.printing) {
+  --color-bg: #141218; --color-paper: #1F1C24; --color-surface: #2A2630; --color-text: #F5F3F8;
+  --line: rgba(255,255,255,0.07); --line-strong: #36313D; --rule: #D8D3DF; --label: #B3ADBB;
+  --color-neutral-100: #1F1C24; --color-neutral-200: #2A2630; --color-neutral-300: #36313D;
+  --color-neutral-700: #B3ADBB; --color-neutral-900: #F5F3F8; --color-divider: #36313D;
+  --color-accent: #6E45B5; --color-accent-700: #B999E8; --color-accent-100: #2C2438; --color-accent-200: #45375C;
+  --nav-bg: #1F1C24; --nav-on: #B999E8; --nav-text: #958F9E; --bar-bg: #2A2630; --core-cond: #6B5590;
+}
+/* v106：文字（見出しは太く、数字は桁がそろう字形） */
+body:not(.is-staff) .wrap :is(.today-title, .ex-name, .big-num, .report-metric-value, .cond-vals b, .mp-stat b, .st-time) {   /* .wrap の中だけ（PDFの印刷には効かせない） */ font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+body:not(.is-staff) .hcard-head .kicker { font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+/* v106：カードは重要な所だけ。ほかは「大きなセクション」（枠なし・上に区切り線） */
+body:not(.is-staff) .hcard.home-week, body:not(.is-staff) .hcard.home-body, body:not(.is-staff) .hcard.home-cols,
+body:not(.is-staff) .hcard.home-likes, body:not(.is-staff) .hcard.home-menu,
+body:not(.is-staff) .hcard.tr-blank, body:not(.is-staff) .hcard.tr-list {
+  background: transparent; border: none; border-top: 1px solid var(--line-strong); border-radius: 0; box-shadow: none; padding: 16px 2px 8px; }
+body:not(.is-staff) .hcard.tr-blank, body:not(.is-staff) .hcard.tr-list { border-left: none; }
+/* v106：ボタンの区別（実行＝塗り、戻る＝線、削除＝控えめな赤みの文字。強い赤は使わない） */
+body:not(.is-staff) .btn:not(.sub):not(.ghost):not(.danger) { box-shadow: none; }
+body:not(.is-staff) :is([data-act="removeItem"], [data-act="discard"], [data-mm="delete"], [data-mm="del"], [data-mm="remove"]).btn { color: #A23B5E; }
+:root[data-theme="dark"] body:not(.is-staff) :is([data-act="removeItem"], [data-act="discard"], [data-mm="delete"], [data-mm="del"], [data-mm="remove"]).btn { color: #E79AB4; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body:not(.is-staff) :is([data-act="removeItem"], [data-act="discard"], [data-mm="delete"], [data-mm="del"], [data-mm="remove"]).btn { color: #E79AB4; } }
+/* v106：読み込み中・データが無いときの案内を見やすく */
+body:not(.is-staff) .loading { color: var(--color-neutral-700); font-weight: 700; }
+body:not(.is-staff) .home-wait, body:not(.is-staff) .card.muted { color: var(--color-neutral-700); }
+
+/* ===== v106 段階3：ホームの小さなロゴ・トレーニングのメニュー選び（選手の画面だけ） ===== */
+body:not(.is-staff) .home-top-left { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+body:not(.is-staff) .home-logo img { height: 18px; width: auto; opacity: .9; }   /* 昼／夜の出し分けは .logo-pair のまま */
+body:not(.is-staff) .tr-grid.tr-stack { display: block; }   /* パソコンでも1列（2列に固定しない） */
+body:not(.is-staff) .tr-stack .tr-left, body:not(.is-staff) .tr-stack .tr-right { width: auto; max-width: none; position: static; }
+body:not(.is-staff) .tr-stack .tr-right { margin-top: 14px; }
+body:not(.is-staff) .tr-rec { border: 1px solid var(--line-strong, #E0DDE6); box-shadow: 0 1px 2px rgba(36,33,42,.04); }
+body:not(.is-staff) .tr-rec .tr-day-title { font-size: 1.45rem; font-weight: 800; letter-spacing: .01em; margin: 4px 0 2px; }
+body:not(.is-staff) .tr-rec .btn.big { margin-top: 12px; min-height: 52px; }
+body:not(.is-staff) .hcard.tr-team, body:not(.is-staff) .hcard.tr-mymenu { background: transparent; border: 0; box-shadow: none; border-top: 1px solid var(--line, #ECEAF0); border-radius: 0; padding-left: 2px; padding-right: 2px; }
+body:not(.is-staff) .tr-team .tr-day-row { flex-wrap: wrap; }
+body:not(.is-staff) .tr-day-toggle { background: none; border: 0; padding: 6px 0; text-align: left; color: inherit; font: inherit; cursor: pointer; flex: 1 1 0; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; }
+body:not(.is-staff) .tr-day-row.open { background: var(--color-accent-100, #EFEAF7); border-radius: var(--core-r, 12px); }
+body:not(.is-staff) .tr-day-items { list-style: none; margin: 4px 0 6px; padding: 0 10px 0 40px; flex-basis: 100%; }
+body:not(.is-staff) .tr-day-items li { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line, #ECEAF0); font-size: .92rem; }
+body:not(.is-staff) .tr-lib { border-top: 1px solid var(--line, #ECEAF0); padding-top: 4px; }
+body:not(.is-staff) .tr-lib-head { display: flex; align-items: center; gap: 8px; min-height: 48px; font-weight: 700; cursor: pointer; list-style: none; }
+body:not(.is-staff) .tr-lib-head::-webkit-details-marker { display: none; }
+body:not(.is-staff) .tr-lib-head .small { margin-left: auto; }
+body:not(.is-staff) .tr-lib-head::after { content: ''; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin: 0 6px 4px 4px; transition: transform .15s; }
+body:not(.is-staff) .tr-lib[open] > .tr-lib-head::after { transform: rotate(-135deg); margin-bottom: -2px; }
+
+/* ===== v106 段階4：トレーニング実施中（回数の −／＋・今のセットを目立たせる）・終了画面の一覧（選手の画面だけ） ===== */
+body[data-view="session"]:not(.is-staff) .set-row .rstep { display: none; }   /* スマホ：今のセット以外は今までどおり */
+body[data-view="session"]:not(.is-staff) .set-row.now { display: grid; grid-template-columns: 26px 40px minmax(0, 1fr) 40px 52px; grid-template-areas: "no wd w wu ck" "no rd r ru ck"; row-gap: 4px; column-gap: 4px; align-items: center; padding: 8px 6px; }
+body[data-view="session"]:not(.is-staff) .set-row.now .set-no { grid-area: no; align-self: center; }
+body[data-view="session"]:not(.is-staff) .set-row.now .w-dn { grid-area: wd; }
+body[data-view="session"]:not(.is-staff) .set-row.now .num:not(.reps) { grid-area: w; }
+body[data-view="session"]:not(.is-staff) .set-row.now .w-up { grid-area: wu; }
+body[data-view="session"]:not(.is-staff) .set-row.now .rstep { display: inline-flex; align-items: center; justify-content: center; }
+body[data-view="session"]:not(.is-staff) .set-row.now .r-dn { grid-area: rd; }
+body[data-view="session"]:not(.is-staff) .set-row.now .num.reps { grid-area: r; flex: none; }
+body[data-view="session"]:not(.is-staff) .set-row.now .r-up { grid-area: ru; }
+body[data-view="session"]:not(.is-staff) .set-row.now .check { grid-area: ck; justify-self: end; width: 52px; height: 52px; }
+body[data-view="session"]:not(.is-staff) .set-row.now .num input { font-size: 1.5rem; text-align: center; }
+body[data-view="session"]:not(.is-staff) .set-row.now .step { background: var(--color-paper); box-shadow: inset 0 0 0 1px var(--line-strong, #E0DDE6); }
+@media (min-width: 720px) {   /* パソコン・タブレット：どのセットも1行で −／＋ を出す */
+  body[data-view="session"]:not(.is-staff) .set-row .rstep { display: inline-flex; align-items: center; justify-content: center; }
+  body[data-view="session"]:not(.is-staff) .set-row.now { display: flex; }
+  body[data-view="session"]:not(.is-staff) .set-row.now .check { width: 48px; height: 48px; }
+  body[data-view="session"]:not(.is-staff) .set-row .num.reps, body[data-view="session"]:not(.is-staff) .set-row.now .num.reps { flex: 0 0 72px; }
+  body[data-view="session"]:not(.is-staff) .set-row.now .num:not(.reps) { flex: 1 1 0; }
+  body[data-view="session"]:not(.is-staff) .set-row.now .num input { text-align: right; font-size: 1.35rem; }
+}
+body:not(.is-staff) .fin-list { border-top: 1px solid var(--line, #ECEAF0); margin: 6px 0 14px; padding-top: 6px; }
+body:not(.is-staff) .fin-list ul { list-style: none; margin: 0; padding: 0; }
+body:not(.is-staff) .fin-list li { display: flex; flex-direction: column; gap: 2px; padding: 10px 2px; border-bottom: 1px solid var(--line, #ECEAF0); }
+body:not(.is-staff) .fin-list li:last-child { border-bottom: 0; }
+
+/* ===== v106 段階5：コンディション入力（大きなまとまり・入れたら ✓ と背景・声の入れ方は上に）（選手の画面だけ） ===== */
+body[data-view="condition"]:not(.is-staff) .cond-voice { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 12px; padding: 10px 12px; border-radius: var(--core-r, 12px); background: var(--color-accent-100); color: var(--color-text); font-size: .88rem; line-height: 1.55; }
+body[data-view="condition"]:not(.is-staff) .cond-voice svg { flex: none; margin-top: 2px; color: var(--color-accent-700); }
+body[data-view="condition"]:not(.is-staff) .cond-group { margin: 18px 2px 6px; font-size: .78rem; font-weight: 800; letter-spacing: .08em; color: var(--color-neutral-700); }
+body[data-view="condition"]:not(.is-staff) .wrap > .group > .sec.cond-item { background: transparent; border: 0; border-top: 1px solid var(--line, #ECEAF0); border-radius: 0; padding: 14px 10px; margin: 0; transition: background-color .15s; }
+body[data-view="condition"]:not(.is-staff) .wrap > .group > .sec.cond-item.has { background: var(--color-accent-100); border-radius: var(--core-r, 12px); border-top-color: transparent; }
+body[data-view="condition"]:not(.is-staff) .wrap > .group > .sec.cond-item.has + .sec.cond-item { border-top-color: transparent; }
+body[data-view="condition"]:not(.is-staff) .cond-item h2 { font-size: 1.02rem; color: var(--color-text); }
+body[data-view="condition"]:not(.is-staff) .cond-extra h2 { flex-wrap: wrap; }
+body[data-view="condition"]:not(.is-staff) .cond-extra h2 .muted { font-weight: 400; }
+body[data-view="condition"]:not(.is-staff) .cond-extra:not(.has) h2 .cond-state { background: transparent; color: var(--color-neutral-700); box-shadow: inset 0 0 0 1px var(--line-strong, #E0DDE6); }
+body[data-view="condition"]:not(.is-staff) .cond-scale button:not(.on) { background: var(--color-paper); }
+body[data-view="condition"]:not(.is-staff) #condWeight { font-size: 1.25rem; font-weight: 700; max-width: 160px; }
+
+/* ===== v106 段階6：記録（自己ベスト → ランキング → トレーニング履歴。パソコンでも詳しい記録はカレンダーの下）（選手の画面だけ） ===== */
+body[data-view="history"]:not(.is-staff) .hist-grid { display: block; }
+body[data-view="history"]:not(.is-staff) .hist-grid > .hist-col + .hist-col { margin-top: 12px; }
+body:not(.is-staff) .hist-best { margin: 4px 0 8px; }
+body:not(.is-staff) .hist-sec { padding: 12px 2px 6px; border-top: 1px solid var(--line, #ECEAF0); }
+body:not(.is-staff) .hist-sec:first-child { border-top: 0; }
+body:not(.is-staff) .hb-list { list-style: none; margin: 4px 0 0; padding: 0; }
+body:not(.is-staff) .hb-list li { display: flex; align-items: baseline; gap: 10px; padding: 9px 2px; border-bottom: 1px solid var(--line, #ECEAF0); }
+body:not(.is-staff) .hb-list li:last-child { border-bottom: 0; }
+body:not(.is-staff) .hb-name { flex: 1 1 auto; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+body:not(.is-staff) .hb-name .muted { margin-left: 6px; font-weight: 400; }
+body:not(.is-staff) .hb-val { flex: none; font-size: .85rem; color: var(--color-neutral-700); }
+body:not(.is-staff) .hb-val b { font-size: 1.2rem; color: var(--color-text); font-variant-numeric: tabular-nums; margin-right: 1px; }
+body:not(.is-staff) .hb-date { flex: none; width: 3.2em; text-align: right; }
+body:not(.is-staff) .hb-pos { flex: none; width: 3em; font-size: .78rem; color: var(--color-neutral-700); }
+body:not(.is-staff) .hb-pos b { font-size: 1.15rem; color: var(--color-text); }
+body:not(.is-staff) .hb-pos.top b { color: var(--color-accent-700); }
+body:not(.is-staff) .hb-more summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--color-accent-700); font-weight: 700; font-size: .9rem; }
+body:not(.is-staff) .hist-best-loading { padding: 10px 2px; }
+
+/* ===== v106 段階7：からだのデータ（除脂肪体重・FFMI を目立たせる。.wrap の中だけ＝PDFには効かせない）・マイページ ===== */
+body:not(.is-staff) .wrap .report-metric[data-k="lbm"], body:not(.is-staff) .wrap .report-metric[data-k="ffmi"] { background: var(--color-accent-100); box-shadow: inset 3px 0 0 var(--color-accent); }
+body:not(.is-staff) .wrap .report-metric[data-k="lbm"] .report-metric-value, body:not(.is-staff) .wrap .report-metric[data-k="ffmi"] .report-metric-value { color: var(--color-accent-700); }
+body:not(.is-staff) .wrap .report-metric[data-k="lbm"] .report-metric-label::before, body:not(.is-staff) .wrap .report-metric[data-k="ffmi"] .report-metric-label::before { content: '注目'; display: block; width: fit-content; margin: 0 0 3px; padding: 0 7px; border-radius: 999px; background: var(--color-accent); color: #fff; font-size: .68rem; font-weight: 700; vertical-align: 1px; }
+body[data-view="mypage"]:not(.is-staff) .line-table tr.mp-key td { background: var(--color-accent-100); }
+body[data-view="mypage"]:not(.is-staff) .line-table tr.mp-key td b { color: var(--color-accent-700); font-size: 1.15em; }
+
+/* ===== v106 段階8：コラム（まとまり・更新日）・自分のメニューの編集（パソコンはドラッグ・下に保存）（選手の画面だけ） ===== */
+body:not(.is-staff) .col-meta { display: flex; align-items: center; gap: 8px; margin: 6px 0 0; }
+body:not(.is-staff) .col-meta-tag.notice { background: var(--color-accent); color: #fff; }
+body[data-view="column"]:not(.is-staff) .col-group:first-child .col-tag-t { font-weight: 800; }
+body[data-view="mymenu"]:not(.is-staff) .mm-drag { display: none; }
+@media (hover: hover) and (pointer: fine) and (min-width: 720px) {   /* マウスで使うパソコンだけ取っ手を出す */
+  body[data-view="mymenu"]:not(.is-staff) .mm-drag { display: inline-block; flex: none; width: 14px; height: 22px; margin-right: 2px; cursor: grab; opacity: .55;
+    background: radial-gradient(circle, currentColor 1.4px, transparent 1.6px) 0 0 / 7px 7px; }
+  body[data-view="mymenu"]:not(.is-staff) .mm-drag:hover { opacity: 1; }
+  body[data-view="mymenu"]:not(.is-staff) .mm-item.dragging { opacity: .45; }
+  body[data-view="mymenu"]:not(.is-staff) .mm-item.drop { box-shadow: 0 -3px 0 var(--color-accent); }
+}
+body[data-view="mymenu"]:not(.is-staff) .mm-save-bottom { margin-top: 18px; }
+body:not(.is-staff) .tr-detail .tr-ex-title { font-size: 1.5rem; font-weight: 800; margin: 6px 0 2px; }
+body:not(.is-staff) .tr-detail .tr-sec { border-top: 1px solid var(--line, #ECEAF0); padding-top: 10px; margin-top: 12px; }
+body:not(.is-staff) .tr-detail .tr-sec h2 { font-size: .78rem; letter-spacing: .08em; color: var(--color-neutral-700); }
+
+/* ===== v106 段階9：コーチの返事の欄（自分の言葉は右・コーチは左・文字の入力欄は下。履歴は作らない）・ログインのエラー（選手の画面だけ） ===== */
+body:not(.is-staff) .voice-box .heard { display: block; width: fit-content; max-width: 85%; margin: 2px 0 6px auto; padding: 6px 12px; border-radius: 14px 14px 4px 14px;
+  background: var(--color-accent-100); color: var(--color-text); font-size: .86rem; font-weight: 600; overflow-wrap: anywhere; }
+body:not(.is-staff) .voice-box .heard .ic { color: var(--color-accent-700); }
+body:not(.is-staff) .voice-box .av-name { margin: 2px 0 2px 2px; }
+body:not(.is-staff) .voice-box .reply { display: block; width: fit-content; max-width: 92%; margin: 0 auto 2px 0; padding: 8px 12px; border-radius: 14px 14px 14px 4px;
+  background: var(--color-surface); color: var(--color-text); overflow-wrap: anywhere; }
+body:not(.is-staff) .voice-box .reply.ng { box-shadow: inset 3px 0 0 #A23B5E; }
+body:not(.is-staff) .voice-box .type-form { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line, #ECEAF0); }
+body:not(.is-staff) .voice-box .type-input { flex: 1 1 auto; min-width: 0; font-size: 16px; min-height: 44px; }
+@media (min-width: 720px) {   /* パソコン：ふきだしが横に広がりすぎないように */
+  body:not(.is-staff) .voice-box .heard { max-width: 520px; }
+  body:not(.is-staff) .voice-box .reply { max-width: 640px; }
+}
+body[data-view="login"]:not(.is-staff) .msg.error { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 4px; padding: 10px 12px; border-radius: var(--core-r, 12px);
+  background: #FBEFF3; color: #8A2E4E; box-shadow: inset 3px 0 0 #A23B5E; font-weight: 600; font-size: .9rem; }
+body[data-view="login"]:not(.is-staff) .msg.error::before { content: '!'; flex: none; width: 20px; height: 20px; border-radius: 50%; background: #A23B5E; color: #fff; font-weight: 800; font-size: .8rem; display: inline-flex; align-items: center; justify-content: center; margin-top: 1px; }
+:root[data-theme="dark"] body[data-view="login"]:not(.is-staff) .msg.error { background: #3A2230; color: #F3C3D4; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body[data-view="login"]:not(.is-staff) .msg.error { background: #3A2230; color: #F3C3D4; } }
+body[data-view="login"]:not(.is-staff) .login .input-pill:focus { outline: 2px solid var(--color-accent); outline-offset: 1px; }

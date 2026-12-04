@@ -76,7 +76,8 @@ var MyMenu = {
       '<label for="mmName">メニューの名前</label><input id="mmName" class="input-pill" maxlength="30" placeholder="例：上半身A" value="' + esc(e.name) + '">' +
       '<p class="muted small">「' + esc(e.name || '上半身A') + 'を始める」と話しかけると始まります。</p>' +
       '<section class="sec"><h2>種目</h2>' + e.items.map(function (it, i) {
-        return '<div class="mm-item"><div class="row nowrap"><span class="mm-no">' + (i + 1) + '</span>' +
+        // v106：パソコンでは左の取っ手をつかんで並べ替えられる（スマホは今までどおり ▲▼）
+        return '<div class="mm-item" data-mm-row="' + i + '"><div class="row nowrap"><span class="mm-drag" draggable="true" data-i="' + i + '" title="ドラッグで並べ替え" aria-hidden="true"></span><span class="mm-no">' + (i + 1) + '</span>' +
           '<input class="mm-name" data-i="' + i + '" list="exList" placeholder="種目名" value="' + esc(it.name) + '" style="flex:1">' +
           (i > 0 ? '<button class="btn ghost icon-btn" data-mm="up" data-i="' + i + '" aria-label="上へ">' + Icon('up', 20) + '</button>' : '') +
           (i < e.items.length - 1 ? '<button class="btn ghost icon-btn" data-mm="down" data-i="' + i + '" aria-label="下へ">' + Icon('down', 20) + '</button>' : '') +
@@ -85,6 +86,8 @@ var MyMenu = {
       }).join('') +
       '<button class="btn sub btn-pill block" data-mm="add">' + Icon('plus', 18) + '種目を追加</button>' +
       '<datalist id="exList">' + S.home.exercises.map(function (x) { return '<option value="' + esc(x.name) + '">'; }).join('') + '</datalist></section>' +
+      // v106：入れ終わったところ（画面のいちばん下）にも保存のボタン（下のバーの「保存する」と同じ動き）
+      '<button class="btn big block mm-save-bottom" data-mm="save">' + Icon('check', 20) + '保存する</button>' +
       (e.id ? '<button class="btn ghost block danger-text" data-mm="remove">このメニューを消す</button>' : '') + '</div>';
     app.innerHTML = html;
   },
@@ -185,6 +188,35 @@ app.addEventListener('click', function (e) {
   if (t) MyMenu.onClick(t);
 });
 
+// v106：パソコンのドラッグで種目の順番を入れ替える（並べ替えたあとは ▲▼ と同じく readForm → renderEdit）
+MyMenu.dragFrom = null;
+app.addEventListener('dragstart', function (e) {
+  var h = e.target.closest && e.target.closest('.mm-drag');
+  if (!h || S.view !== 'mymenu') return;
+  MyMenu.dragFrom = Number(h.dataset.i);
+  try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(MyMenu.dragFrom)); var row = h.closest('.mm-item'); if (row && e.dataTransfer.setDragImage) e.dataTransfer.setDragImage(row, 20, 20); } catch (err) {}
+  var r = h.closest('.mm-item'); if (r) r.classList.add('dragging');
+});
+app.addEventListener('dragover', function (e) {
+  if (MyMenu.dragFrom === null || S.view !== 'mymenu') return;
+  var row = e.target.closest && e.target.closest('.mm-item'); if (!row) return;
+  e.preventDefault();
+  Array.prototype.forEach.call(app.querySelectorAll('.mm-item.drop'), function (x) { if (x !== row) x.classList.remove('drop'); });
+  row.classList.add('drop');
+});
+app.addEventListener('drop', function (e) {
+  if (MyMenu.dragFrom === null || S.view !== 'mymenu') return;
+  var row = e.target.closest && e.target.closest('.mm-item'); e.preventDefault();
+  var from = MyMenu.dragFrom, to = row ? Number(row.dataset.mmRow) : from; MyMenu.dragFrom = null;
+  if (from === to || isNaN(to)) { MyMenu.renderEdit(); return; }
+  MyMenu.readForm(); var ed = S.edit, it = ed.items.splice(from, 1)[0]; ed.items.splice(to, 0, it); MyMenu.renderEdit();
+});
+app.addEventListener('dragend', function () {
+  if (MyMenu.dragFrom === null) return;
+  MyMenu.dragFrom = null;
+  Array.prototype.forEach.call(app.querySelectorAll('.mm-item.drop, .mm-item.dragging'), function (x) { x.classList.remove('drop', 'dragging'); });
+});
+
 MyMenu.onClick = function (t) {
   var i = Number(t.dataset.i), ed = S.edit;
   if (t.dataset.bd !== undefined && t.dataset.mm === 'start') S.backdate = Number(t.dataset.bd) || 0;   // カレンダーから追加（v27）
@@ -234,33 +266,39 @@ var Training = {
     }
     var order = h.suggestion.order, first = order[0];
     var left = '';
-    // 1. 今日のメニュー・各Day（おすすめ順の番号・済み・推奨曜日・始める）
+    // v106：縦に ① 今日のおすすめ → ② チームメニュー（Day一覧）→ ③ 自分のメニュー → ④ 白紙から → ⑤ 種目ライブラリ（統合指示書 3-2）
     if (h.days.length) {
-      left += '<section class="hcard tr-menu"><div class="hcard-head"><span class="kicker">今日のメニュー・各Day</span></div>';
+      // ① 今日のおすすめ（独立した大きめの表示）
+      left += '<section class="hcard tr-menu tr-rec"><div class="hcard-head"><span class="kicker">今日のおすすめ</span></div>';
       if (first) {
         var d0 = findDay(first);
-        left += '<div class="tr-day-title">Day' + d0.day + (d0.dayName ? '　' + esc(d0.dayName) : '') + '</div><p class="muted small">' + esc(h.suggestion.reason) + '</p>' +
+        left += '<div class="tr-day-title">Day' + d0.day + (d0.dayName ? '　' + esc(d0.dayName) : '') + '</div><p class="muted small">' + esc(h.suggestion.reason) + '・' + d0.items.length + '種目</p>' +
           '<button class="btn btn-pill big block" data-act="startDay" data-day="' + d0.day + '">' + Icon('play', 22) + 'はじめる</button>';
       } else {
         left += '<p class="tr-alldone"><b>今週のメニューは全部できたね！</b><br><span class="muted small">もう一度やるときは、下のDayから始めてね。</span></p>';
       }
-      left += '<div class="tr-days">' + h.days.map(function (d) {
-        var done = h.doneDays[d.day], rank = order.indexOf(d.day);
-        return '<div class="tr-day-row' + (d.day === first ? ' rec' : '') + '"><span class="tr-rank">' + (rank >= 0 ? rank + 1 : '') + '</span>' +
-          '<div class="tr-day-text"><b>Day' + d.day + (d.dayName ? ' ' + esc(d.dayName) : '') + '</b>' +
-          '<span class="small muted">' + esc([rank === 0 ? 'おすすめ' : rank > 0 ? 'おすすめ' + (rank + 1) + '番め' : '', done ? '済み（' + String(done).slice(5).replace('-', '/') + '）' : '', d.weekday ? '推奨 ' + d.weekday + '曜' : '', d.items.length + '種目'].filter(String).join('・')) + '</span></div>' +
-          '<button class="btn sub btn-pill small" data-act="startDay" data-day="' + d.day + '">' + (done ? 'もう一度' : '始める') + '</button></div>';
+      left += '</section>';
+      // ② チームメニュー（横長の行。行を押すと、そのDayの種目が開く。開いているDayは画面の中だけで覚える）
+      left += '<section class="hcard tr-team"><div class="hcard-head"><span class="kicker">チームメニュー</span><span class="small muted">' + h.days.length + 'Day</span></div><div class="tr-days">' + h.days.map(function (d) {
+        var done = h.doneDays[d.day], rank = order.indexOf(d.day), open = Training.openDay === d.day;
+        return '<div class="tr-day-row' + (d.day === first ? ' rec' : '') + (open ? ' open' : '') + '"><span class="tr-rank">' + (rank >= 0 ? rank + 1 : '') + '</span>' +
+          '<button class="tr-day-text tr-day-toggle" data-act="trDay" data-day="' + d.day + '" aria-expanded="' + open + '"><b>Day' + d.day + (d.dayName ? ' ' + esc(d.dayName) : '') + '</b>' +
+          '<span class="small muted">' + esc([rank === 0 ? 'おすすめ' : rank > 0 ? 'おすすめ' + (rank + 1) + '番め' : '', done ? '済み（' + String(done).slice(5).replace('-', '/') + '）' : '', d.weekday ? '推奨 ' + d.weekday + '曜' : '', d.items.length + '種目'].filter(String).join('・')) + '</span></button>' +
+          '<button class="btn sub btn-pill small" data-act="startDay" data-day="' + d.day + '">' + (done ? 'もう一度' : '始める') + '</button>' +
+          (open ? '<ul class="tr-day-items">' + applySavedOrder(d.items, d.day).map(function (it) {
+            return '<li><span>' + esc(it.name) + '</span><span class="muted small">' + (it.reps ? esc(it.reps) + '回×' + esc(it.sets || 1) : '') + '</span></li>'; }).join('') + '</ul>' : '') + '</div>';
       }).join('') + '</div></section>';
     }
-    // 2. 自分のメニュー（作る・編集・始めるは今までの部品）
+    // ③ 自分のメニュー（作る・編集・始めるは今までの部品）
     left += '<section class="hcard tr-mymenu">' + MyMenu.homeCard(true) + '</section>';   // v104b：チームのDayと見分けやすいよう印を付ける（CSS）
-    // 3. 白紙から始める
+    // ④ 白紙から始める
     left += '<section class="hcard tr-blank"><div class="hcard-head"><span class="kicker">白紙から始める</span></div>' +
       '<p class="muted small">メニューを決めずに、やった種目を記録するよ。終わったあとにメニューとして保存もできるよ。</p>' +
       '<button class="btn sub btn-pill block" data-act="startFree">白紙から記録する</button></section>';
-    // 4. 種目一覧（または種目の詳しい情報）
-    var right = Training.ex ? Training.detailHtml(Training.ex) : Training.listHtml();
-    html += '<div class="tr-grid' + (Training.ex ? ' tr-has-detail' : '') + '"><div class="tr-left">' + left + '</div><div class="tr-right">' + right + '</div></div>';
+    // ⑤ 種目ライブラリ（最初は閉じておく。種目を選んでいるときは、その種目の詳しい情報）。一覧・検索の中身は今のまま（保留の案）
+    var lib = Training.ex ? Training.detailHtml(Training.ex)
+      : '<details class="tr-lib"' + (Training.libOpen ? ' open' : '') + '><summary class="tr-lib-head">' + Icon('book', 18) + '種目ライブラリ<span class="small muted">' + Training.exercises().length + '種目</span></summary>' + Training.listHtml() + '</details>';
+    html += '<div class="tr-grid tr-stack' + (Training.ex ? ' tr-has-detail' : '') + '"><div class="tr-left">' + left + '</div><div class="tr-right">' + lib + '</div></div>';
     html += '<p class="ver">' + esc(APP_VERSION) + '</p>';
     app.innerHTML = html;
     if (Training.ex) Training.loadStats();
@@ -299,7 +337,7 @@ var Training = {
     h.days.forEach(function (d) { d.items.forEach(function (it) { if (it.name === name) uses.push({ d: d, it: it }); }); });
     var last = latestOf(name);
     var meta = [e.part ? '部位：' + e.part : '', e.category ? 'カテゴリー：' + e.category : ''].filter(String).join('　');
-    var html = '<section class="hcard tr-detail"><button class="btn ghost" data-act="trBack">' + Icon('left', 18) + '種目一覧</button>' +
+    var html = '<section class="hcard tr-detail"><button class="btn ghost" data-act="trBack">' + Icon('left', 18) + '種目ライブラリ</button>' +
       '<h1 class="tr-ex-title">' + esc(name) + '</h1>' + (meta ? '<p class="muted small">' + esc(meta) + '</p>' : '');
     // 説明文・動画は今は無いので出さない（入れるようになったら、この場所に出す）
     html += '<div class="tr-media" hidden></div>';

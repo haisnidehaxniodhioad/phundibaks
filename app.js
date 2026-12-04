@@ -8,7 +8,7 @@
  * トレーニング中の記録（draft）は端末に一時保存するので、画面を閉じても続きから再開できる。
  */
 // アプリの版（画面の右上やログイン画面に表示される。更新が反映されたかの確認に使う）
-var APP_VERSION = 'v105 2026-12-02';
+var APP_VERSION = 'v106 2026-12-04';
 // 利用者に見せるアプリの名前（v59）。config.js の APP_NAME は変えずに残し、画面の表示にはこちらを使う
 var BRAND = 'RIKKIO CORE';   // v103：アプリの名前（ログイン画面の見出し）。ロゴの「RIKKIO」（チーム名）は変えない
 /** v97：ロゴ（assets/logo）。v105：アプリのロゴ「RC｜RIKKIO CORE」に置きかえた（ファイル名は同じ）
@@ -166,7 +166,7 @@ function showSyncing(on) {
 /** ホームの上の段：日付・ログアウトと、「ホーム／トレーニング」の切り替え（v60。トレーニングタブと共通） */
 function homeTopHtml() {
   var now = new Date(), tr = S.tab === 'training';
-  return '<div class="home-top"><span class="kicker">' + (now.getMonth() + 1) + '月' + now.getDate() + '日（' + '日月火水木金土'.charAt(now.getDay()) + '）</span>' +
+  return '<div class="home-top"><span class="home-top-left">' + logoHtml('plain', 'home-logo') + '<span class="kicker">' + (now.getMonth() + 1) + '月' + now.getDate() + '日（' + '日月火水木金土'.charAt(now.getDay()) + '）</span></span>' +   // v106：ロゴは控えめに（日付の左に小さく）
     '<button class="btn ghost" data-act="logout">ログアウト</button></div>' +
     '<div class="tabs home-tabs" role="tablist"><button class="tab' + (tr ? '' : ' on') + '" data-act="home" role="tab" aria-selected="' + !tr + '">ホーム</button>' +
     '<button class="tab' + (tr ? ' on' : '') + '" data-act="trainingTab" role="tab" aria-selected="' + tr + '">トレーニング</button></div>';
@@ -550,10 +550,13 @@ function exerciseCard(i, current) {
   html += '<div class="set-list">';
   it.sets.forEach(function (s, j) {
     html += '<div class="set-row' + (s.done ? ' done' : '') + (j === nowSet ? ' now' : '') + '"><span class="set-no">' + (j + 1) + '</span>' +
-      '<button class="step" data-act="wStep" data-i="' + i + '" data-j="' + j + '" data-d="-1" aria-label="重さを下げる">−</button>' +
+      '<button class="step w-dn" data-act="wStep" data-i="' + i + '" data-j="' + j + '" data-d="-1" aria-label="重さを下げる">−</button>' +
       '<label class="num"><input type="number" inputmode="decimal" step="0.5" min="0" value="' + esc(s.w) + '" data-act="w" data-i="' + i + '" data-j="' + j + '" aria-label="重量"><span>kg</span></label>' +
-      '<button class="step" data-act="wStep" data-i="' + i + '" data-j="' + j + '" data-d="1" aria-label="重さを上げる">＋</button>' +
+      '<button class="step w-up" data-act="wStep" data-i="' + i + '" data-j="' + j + '" data-d="1" aria-label="重さを上げる">＋</button>' +
+      // v106：回数も −／＋ で1回ずつ変えられる（スマホでは今のセットだけに出す。CSS）
+      '<button class="step rstep r-dn" data-act="rStep" data-i="' + i + '" data-j="' + j + '" data-d="-1" aria-label="回数を減らす">−</button>' +
       '<label class="num reps"><input type="number" inputmode="numeric" min="0" value="' + esc(s.r) + '" data-act="r" data-i="' + i + '" data-j="' + j + '" aria-label="回数"><span>回</span></label>' +
+      '<button class="step rstep r-up" data-act="rStep" data-i="' + i + '" data-j="' + j + '" data-d="1" aria-label="回数を増やす">＋</button>' +
       '<button class="check' + (s.done ? ' on' : '') + '" data-act="toggle" data-i="' + i + '" data-j="' + j + '" aria-label="' + (j + 1) + 'セット目をおわりにする">' + Icon('check', 24) + '</button></div>';
   });
   html += '</div>';
@@ -674,6 +677,10 @@ function renderFinish(error, notice) {
   var html = '<div class="group"><div class="fin-head"><span class="kicker">' + esc(dr.title) + (dr.backdate ? '・<b class="late">' + backdateLabel(dr.backdate) + 'の分</b>' : '') + '</span><h1>おつかれさま！</h1>' +
     '<div class="stats">' + tile(done.length, '種目') + tile(setCount, 'セット') + tile(minutes, '分') + '</div>' +
     '<p class="muted small">' + (done.length ? '✓を付けたセットだけが保存されます。' : '✓が付いたセットがまだありません。「トレーニングに戻る」で✓を付けてね。') + '</p></div>';
+  // v106：今回やった種目の一覧（記録中の内容 S.draft をそのまま並べるだけ。新しい集計はしない）
+  if (done.length) html += '<section class="fin-list"><div class="hcard-head"><span class="kicker">今回の記録</span></div><ul>' + done.map(function (it) {
+    return '<li><b>' + esc(it.name) + '</b><span class="muted small">' + esc(it.sets.filter(function (x) { return x.done; }).map(function (x) { return (x.w !== '' ? x.w + 'kg×' : '') + x.r + '回'; }).join('、')) + '</span></li>';
+  }).join('') + '</ul></section>';
   // 記録し忘れた日の分（カレンダーの日付から始めたとき）は、かかった時間を入れられる（v28：日付はカレンダーで選ぶので、ここでは選ばない）
   var bd = dr.backdate || 0;
   if (bd) html += '<section class="sec"><label for="finMinutes">かかった時間（分）<span class="muted small">　わかれば</span></label>' +
@@ -863,8 +870,10 @@ function onAct(t) {
       Timer.stop(); Speech.stop(); Body.closeHistory(); renderHome(); break;
     // v60：ホームの中のトレーニングタブ（mymenu.js の後半 Training）
     case 'trainingTab': Body.closeHistory(); Training.ex = null; Training.render(); window.scrollTo(0, 0); break;
-    case 'trEx': Training.ex = t.dataset.name; Training.render(); window.scrollTo(0, 0); break;
-    case 'trBack': Training.ex = null; Training.render(); break;
+    case 'trEx': Training.ex = t.dataset.name; Training.render();   // v106：種目の詳しい情報はライブラリの場所に出るので、そこまで動かす
+      var det = document.querySelector('.tr-detail'); if (det && det.scrollIntoView) det.scrollIntoView({ block: 'start' }); else window.scrollTo(0, 0); break;
+    case 'trBack': Training.ex = null; Training.libOpen = true; Training.render(); break;   // v106：戻ったときはライブラリを開いたまま
+    case 'trDay': Training.openDay = Training.openDay === Number(t.dataset.day) || Training.openDay === t.dataset.day ? null : (isNaN(Number(t.dataset.day)) ? t.dataset.day : Number(t.dataset.day)); Training.render(); break;   // v106：Dayの行を押すと種目を開く・閉じる
     case 'speakItem': Speech.speak(Speech.exerciseText(dr.items[i], latestOf(dr.items[i].name), true)); break;   // 🔊 は短めの設定でも全部読む
     case 'speakCurrent': var c = currentIndex();
       Speech.speak(c < 0 ? 'すべての種目が終わっています。' : Speech.exerciseText(dr.items[c], latestOf(dr.items[c].name), true)); break;
@@ -876,6 +885,9 @@ function onAct(t) {
       var base = s.w !== '' ? Number(s.w) : (j > 0 ? Number(dr.items[i].sets[j - 1].w) || 0 : 0);
       s.w = Math.max(0, Math.round((base + Number(t.dataset.d) * S.home.weightStep) * 10) / 10);
       saveDraft(); renderSession(); break;
+    case 'rStep': var sr = dr.items[i].sets[j];   // v106：回数を1回ずつ増減（空欄のときは、ひとつ前のセットの回数から）
+      var rb = sr.r !== '' ? Number(sr.r) : (j > 0 ? Number(dr.items[i].sets[j - 1].r) || 0 : 0);
+      sr.r = Math.max(0, Math.round(rb + Number(t.dataset.d))); saveDraft(); renderSession(); break;
     case 'toggle': toggleSet(i, j); break;
     case 'addSet': var arr = dr.items[i].sets, lastSet = arr[arr.length - 1];
       arr.push({ w: lastSet.w, r: lastSet.r, done: false }); saveDraft(); renderSession(); break;

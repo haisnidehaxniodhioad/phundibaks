@@ -340,6 +340,8 @@ var Column = {
   renderList: function () {
     S.view = 'column'; Column.current = null;
     var list = Column.list || [], groups = Column.groups(list);
+    // v106：「お知らせ」のまとまりをいちばん上に（ほかのまとまり・各まとまりの中の順番は今のまま。スタッフの編集画面の並びは変えない）
+    groups = groups.filter(function (g) { return g.tag === 'お知らせ'; }).concat(groups.filter(function (g) { return g.tag !== 'お知らせ'; }));
     if (!Column.openTags) Column.openTags = Store.get('colOpen', {}) || {};
     var item = function (c) {
       return '<li><button data-col="open" data-v="' + esc(c.id) + '"><span class="col-list-t">' + esc(c.title) + '</span>' +
@@ -374,11 +376,20 @@ var Column = {
       if (!res.column) { Column.renderList(); return; }
       Column.current = res.column;
       app.innerHTML = '<div class="group"><div class="topbar"><button class="btn ghost" data-col="list">' + Icon('left', 20) + 'コラムの一覧</button>' + (Column.from !== 'mypage' ? Column.closeBtn('btn ghost') : '') + '</div>' +
-        '<h1 class="col-title">' + esc(res.column.title) + '</h1></div><article class="group col-article">' + Column.bodyHtml(res.column.blocks) + '</article>' +
+        '<h1 class="col-title">' + esc(res.column.title) + '</h1>' + Column.metaHtml(res.column) + '</div><article class="group col-article">' + Column.bodyHtml(res.column.blocks) + '</article>' +
         '<div class="group"><button class="btn sub block" data-col="list">コラムの一覧へ</button>' + (Column.from !== 'mypage' ? Column.closeBtn('btn ghost block') : '') + '</div>';
       Column.fillImages(app);
       window.scrollTo(0, 0);
     }).catch(function (err) { app.innerHTML = msgHtml('error', err.message) + '<button class="btn block" data-col="list">コラムの一覧へ</button>'; });
+  },
+
+  /** v106：記事の上に まとまり（タグ）と 更新日（一覧と同じ c.tag・c.updated。記事の側に無ければ一覧の値を使う） */
+  metaHtml: function (c) {
+    var li = (Column.list || []).filter(function (x) { return x.id === c.id; })[0] || {};
+    var tag = c.tag || li.tag || '', up = c.updated || li.updated || '';
+    if (!tag && !up) return '';
+    return '<p class="col-meta">' + (tag ? '<span class="tag col-meta-tag' + (tag === 'お知らせ' ? ' notice' : '') + '">' + esc(tag) + '</span>' : '') +
+      (up ? '<span class="muted small">' + esc(String(up).replace(/-/g, '/')) + '</span>' : '') + '</p>';
   },
 
   /** 声：「コラムを見せて」「コラムを開いて」 */

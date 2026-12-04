@@ -29,6 +29,7 @@ var History = {
       if (S.view !== 'history') return;   // 読み込み中にほかの画面へ移ったときは描かない
       History.render();
       if (after) after();
+      History.loadBest();   // v106：自己ベスト・ランキング（今ある myStats をそのまま使う。読み終わったら、その部分だけ入れる）
     }).catch(function (err) {
       app.innerHTML = msgHtml('error', err.message) + '<button class="btn block" data-act="home">ホームへ</button>';
     });
@@ -70,7 +71,7 @@ var History = {
     var monthCount = d.sessions.length, dayCount = Object.keys(days).length;
     // いちばん上：その月に何日やったか（v20：レイアウト案 2a）
     // v30：見出し・回数のまとめ・今年度の月ごとの回数 は1枚にまとめる（似た内容なので）
-    var html = Training.segHtml('records') + '<div class="group hist-top"><div class="topbar"><span class="kicker">トレーニング記録</span><button class="btn ghost" data-act="home">ホームへ</button></div>' +
+    var html = Training.segHtml('records') + '<div id="histBest" class="hist-best">' + History.bestHtml() + '</div>' + '<div class="group hist-top"><div class="topbar"><span class="kicker">トレーニング記録</span><button class="btn ghost" data-act="home">ホームへ</button></div>' +
       '<div class="hist-summary"><span class="big-num">' + (d.month === d.current ? '今月' : m + '月') + 'は<em> ' + dayCount + '日 </em>' +
       (dayCount ? 'がんばったね' : 'まだ記録がないよ') + '</span>' +
       '<span class="muted small">' + (monthCount !== dayCount ? 'この月 ' + monthCount + '回・' : '') + '今週 ' + d.weekCount + '回・今年度 ' + d.yearCount + '回</span></div>' +
@@ -130,6 +131,48 @@ var History = {
     html += '<button class="btn sub btn-pill block hist-listbtn" data-hist-list="1">' + Icon('file', 18) + '記録一覧を見る</button>';
     html += '</div></div>';
     app.innerHTML = html;
+  },
+
+  // ---- v106：記録の画面のいちばん上に 自己ベスト → ランキング（音声の質問に答えるときと同じ myStats のデータ。新しい集計はしない） ----
+  loadBest: function () {
+    if (QA.fresh('stats')) return;
+    History.bestErr = false;
+    QA.load('stats').then(function () {
+      var box = document.getElementById('histBest');
+      if (box && S.view === 'history') box.innerHTML = History.bestHtml();
+    }).catch(function () {
+      History.bestErr = true;
+      var box = document.getElementById('histBest');
+      if (box && S.view === 'history') box.innerHTML = '';   // 読めなくても、ほかの記録はそのまま見られる
+    });
+  },
+  bestHtml: function () {
+    var st = QA.data.stats;
+    if (!st || !st.training) return QA.fresh('stats') || History.bestErr ? '' : '<p class="muted small hist-best-loading">自己ベストを読み込み中…</p>';
+    var ex = st.training.exercises || {}, names = Object.keys(ex);
+    var md = function (x) { return x ? Number(String(x).slice(5, 7)) + '/' + Number(String(x).slice(8, 10)) : ''; };
+    // 自己ベスト：よくやる種目から（これまでの日数が多い順）
+    var bests = names.filter(function (n) { return ex[n].best || ex[n].bestReps; }).sort(function (a, b) { return (ex[b].count || 0) - (ex[a].count || 0); });
+    var row = function (n) {
+      var e = ex[n], b = e.best;
+      return '<li><span class="hb-name">' + esc(n) + '</span><span class="hb-val">' + (b ? '<b>' + esc(b.w) + '</b>kg' + (b.r ? '×' + esc(b.r) + '回' : '') : '<b>' + esc(e.bestReps.r) + '</b>回') +
+        '</span><span class="hb-date muted small">' + md((b || e.bestReps).date) + '</span></li>';
+    };
+    var html = '<section class="hist-sec"><div class="hcard-head"><span class="kicker">自己ベスト</span></div>';
+    html += bests.length ? '<ul class="hb-list">' + bests.slice(0, 5).map(row).join('') + '</ul>' +
+      (bests.length > 5 ? '<details class="hb-more"><summary>ほかの種目（' + (bests.length - 5) + '）</summary><ul class="hb-list">' + bests.slice(5).map(row).join('') + '</ul></details>' : '')
+      : '<p class="muted small">重さを入れた記録がたまると、ここに出るよ。</p>';
+    html += '</section>';
+    // ランキング：最近の期間の最高重量で比べた自分の順位（ほかの選手の名前は出さない）
+    var ranks = names.filter(function (n) { return ex[n].rank && ex[n].recent; }).sort(function (a, b) { return ex[a].rank.rank / ex[a].rank.of - ex[b].rank.rank / ex[b].rank.of; });
+    var months = st.rankDays ? Math.round(st.rankDays / 30) : 0;
+    html += '<section class="hist-sec"><div class="hcard-head"><span class="kicker">ランキング</span>' + (months ? '<span class="small muted">最近' + months + 'か月の最高重量</span>' : '') + '</div>';
+    html += ranks.length ? '<ul class="hb-list hb-rank">' + ranks.slice(0, 5).map(function (n) {
+      var r = ex[n].rank;
+      return '<li><span class="hb-pos' + (r.rank <= 3 ? ' top' : '') + '"><b>' + r.rank + '</b>位</span><span class="hb-name">' + esc(n) + '<span class="muted small">' + r.of + '人中</span></span><span class="hb-val"><b>' + esc(ex[n].recent.w) + '</b>kg</span></li>';
+    }).join('') + '</ul>' : '<p class="muted small">最近の重さの記録がたまると、チームの中の順位が出るよ。</p>';
+    html += '</section>';
+    return html;
   },
 
   // ---- v73：スタッフのいいね（myHistory の likes。トレーニング＝セッションID、コンディション＝日付） ----

@@ -63,21 +63,32 @@ var Condition = {
       '<span class="kicker">' + Condition.dateLabel(c.date) + 'のコンディション</span>' +
       '<button class="btn ghost" data-act="condLater">あとで</button></div>' +
       '<p class="cond-lead">今の体の状態を、それぞれ1〜10で選んでね。</p>' +   // v104：上に短い説明
+      // v106：声での入れ方は画面の上に（下の「話す」ボタンで話せる）
+      '<p class="cond-voice">' + Icon('mic', 18) + '<span>声でも入れられるよ。「全身3、上半身2、下半身4、動き7、体重72.5」のように話してね。</span></p>' +
       '<p class="cond-progress' + (doneN === 4 ? ' ok' : '') + '"><b>' + doneN + ' / 4</b> 項目を選んだよ' + (doneN === 4 ? '。下の「コンディションを保存」で保存してね' : '') + '</p>' + msgHtml('error', error);
     Condition.ITEMS.forEach(function (it) {
       var has = c[it.key] >= 1;
+      // v106：疲れ具合（全身・上半身・下半身）と動きやすさのまとまりに見出し
+      if (it.key === 'whole') html += '<h3 class="cond-group">疲れ具合</h3>';
+      if (it.key === 'perf') html += '<h3 class="cond-group">動きやすさ</h3>';
       html += '<section class="sec cond-item' + (has ? ' has' : '') + '"><h2>' + it.label + '<span class="cond-state">' + (has ? Icon('check', 14) + c[it.key] : '未選択') + '</span></h2><div class="cond-scale" role="group" aria-label="' + it.label + '">';
       for (var v = 1; v <= 10; v++) {
         html += '<button class="' + (c[it.key] === v ? 'on' : '') + '" data-act="condPick" data-k="' + it.key + '" data-v="' + v + '" aria-label="' + it.label + v + '">' + v + '</button>';
       }
       html += '</div><div class="cond-ends"><span>1 ' + it.low + '</span><span>10 ' + it.high + '</span></div></section>';
     });
-    html += '<section class="sec"><h2>体重 <span class="muted small">（測った日だけ。空でもいいよ）</span></h2><div class="cond-weight">' +
-      '<input id="condWeight" type="number" inputmode="decimal" step="0.1" min="30" max="200" placeholder="例 72.5" value="' + (c.weight === '' || c.weight === null || c.weight === undefined ? '' : esc(c.weight)) + '"> <span>kg</span></div></section>';
-    html += '<section class="sec"><h2>コメント</h2><textarea id="condComment" class="cond-comment" maxlength="200" rows="3" placeholder="例：ふくらはぎが少し張っている">' + esc(c.comment || '') + '</textarea></section>';
-    html += '<p class="muted small">保存は下の「コンディションを保存」。声でも「全身3、上半身2、下半身4、動き7、体重72.5」のように入れられるよ。</p></div>';
+    // v106：体重・コメントも、入れたら印（✓）と背景で分かるように
+    var hasW = !(c.weight === '' || c.weight === null || c.weight === undefined), hasC = !!String(c.comment || '').trim();
+    html += '<h3 class="cond-group">体重・コメント</h3>';
+    html += '<section class="sec cond-item cond-extra' + (hasW ? ' has' : '') + '"><h2>体重 <span class="muted small">（測った日だけ。空でもいいよ）</span>' + Condition.extraState(hasW) + '</h2><div class="cond-weight">' +
+      '<input id="condWeight" type="number" inputmode="decimal" step="0.1" min="30" max="200" placeholder="例 72.5" value="' + (hasW ? esc(c.weight) : '') + '"> <span>kg</span></div></section>';
+    html += '<section class="sec cond-item cond-extra' + (hasC ? ' has' : '') + '"><h2>コメント' + Condition.extraState(hasC) + '</h2><textarea id="condComment" class="cond-comment" maxlength="200" rows="3" placeholder="例：ふくらはぎが少し張っている">' + esc(c.comment || '') + '</textarea></section>';
+    html += '<p class="muted small">保存は下の「コンディションを保存」だよ。</p></div>';
     app.innerHTML = html;
   },
+
+  /** v106：体重・コメントの見出しの右の印（入れた／空でもOK） */
+  extraState: function (has) { return '<span class="cond-state">' + (has ? Icon('check', 14) + '入力済み' : '空でもOK') + '</span>'; },
 
   /** コメント欄の内容を S.cond に取り込む */
   readComment: function () {
@@ -366,7 +377,12 @@ var Condition = {
 // v62：入力の途中の内容を S.cond に残す（体重・コメントは打つたびに。ほかの画面へ移っても、同じ日を開き直せば続きから）
 app.addEventListener('input', function (e) {
   if (S.view !== 'condition' || !S.cond) return;
-  if (e.target.id === 'condComment' || e.target.id === 'condWeight') { Condition.readComment(); S.cond.touched = true; Condition.keep(); }
+  if (e.target.id === 'condComment' || e.target.id === 'condWeight') {
+    Condition.readComment(); S.cond.touched = true; Condition.keep();
+    // v106：見た目だけ（入れたら ✓ と背景。画面は描き直さない＝打っている途中の文字が消えないように）
+    var sec = e.target.closest('.cond-extra'), has = !!String(e.target.value || '').trim();
+    if (sec && sec.classList.contains('has') !== has) { sec.classList.toggle('has', has); var st = sec.querySelector('.cond-state'); if (st) st.outerHTML = Condition.extraState(has); }
+  }
 });
 app.addEventListener('click', function (e) {
   if (S.view === 'condition' && S.cond && e.target.closest('[data-act="condPick"]')) { S.cond.touched = true; Condition.keep(); }
