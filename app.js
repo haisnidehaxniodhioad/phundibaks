@@ -8,7 +8,7 @@
  * トレーニング中の記録（draft）は端末に一時保存するので、画面を閉じても続きから再開できる。
  */
 // アプリの版（画面の右上やログイン画面に表示される。更新が反映されたかの確認に使う）
-var APP_VERSION = 'v106 2026-12-04';
+var APP_VERSION = 'v107 2026-12-08';
 // 利用者に見せるアプリの名前（v59）。config.js の APP_NAME は変えずに残し、画面の表示にはこちらを使う
 var BRAND = 'RIKKIO CORE';   // v103：アプリの名前（ログイン画面の見出し）。ロゴの「RIKKIO」（チーム名）は変えない
 /** v97：ロゴ（assets/logo）。v105：アプリのロゴ「RC｜RIKKIO CORE」に置きかえた（ファイル名は同じ）
@@ -954,7 +954,8 @@ var AutoUpdate = {
   safe: function () {
     if (document.hidden) return false;
     if (['session', 'finish', 'afterSave', 'condition', 'mymenu'].indexOf(S.view) >= 0) return false;   // トレーニングの記録・コンディション・メニュー作成の途中
-    if (S.view === 'staff' && ['menuImport', 'roster', 'columns', 'pulseImport'].indexOf(Staff.page) >= 0) return false;   // 取り込み・編集のページ
+    if (S.view === 'staff' && ['menuImport', 'roster', 'columns', 'pulseImport'].indexOf(Staff.page) >= 0) return false;
+    if (window.RecEdit && RecEdit.cur) return false;   // v107：保存した記録を直している途中   // 取り込み・編集のページ
     if (S.condTalk || (typeof VoiceInputActive === 'function' && VoiceInputActive())) return false;   // 声で入力している途中
     if ((window.Phys && Phys.imp) || (window.StaffBody && StaffBody.parsed) || (window.StaffList && StaffList.edit)) return false;   // 取り込み・チーム分けの途中
     var b = document.body.classList;

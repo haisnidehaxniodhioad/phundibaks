@@ -1941,3 +1941,24 @@ body[data-view="login"]:not(.is-staff) .msg.error::before { content: '!'; flex: 
 :root[data-theme="dark"] body[data-view="login"]:not(.is-staff) .msg.error { background: #3A2230; color: #F3C3D4; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body[data-view="login"]:not(.is-staff) .msg.error { background: #3A2230; color: #F3C3D4; } }
 body[data-view="login"]:not(.is-staff) .login .input-pill:focus { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+
+/* ===== v107：保存した記録を直す（選手の記録の画面・スタッフの個人ページで共通） ===== */
+.rec-edit-row { display: flex; justify-content: flex-end; margin: 4px 0 2px; }
+.rec-edit { margin: 8px 0 4px; padding: 12px; border-radius: 12px; background: var(--color-surface); box-shadow: inset 0 0 0 1.5px var(--color-accent); }
+.rec-edit .re-item { padding: 8px 0 10px; border-bottom: 1px solid var(--line, #ECEAF0); }
+.rec-edit .re-item.del { opacity: .55; }
+.rec-edit .re-item.del b { text-decoration: line-through; }
+.rec-edit .re-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.rec-edit .re-set { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
+.rec-edit .re-set .set-no { width: 20px; flex: none; text-align: center; font-weight: 700; color: var(--color-neutral-700); }
+.rec-edit .re-set .num { flex: 1 1 0; }
+.rec-edit .re-set .num { min-width: 0; align-items: center; }
+.rec-edit .re-set .num.reps { flex: 0 0 76px; }
+.rec-edit .re-set .num span { font-size: .78rem; margin-left: 2px; }
+.rec-edit .re-set input { font-size: 16px; min-height: 44px; min-width: 0; width: 100%; text-align: center; background: var(--color-paper); border: 1px solid var(--line-strong, #E0DDE6); border-radius: 10px; padding: 6px 2px; }
+.rec-edit .re-set .icon-btn, .rec-edit .re-set .icon-space { width: 36px; min-height: 44px; flex: none; padding: 0; }
+.rec-edit { padding: 12px 8px; }
+.rec-edit .re-actions { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
+.rec-edit .re-actions .btn-pill { flex: 1 1 auto; min-height: 48px; }
+.rec-edit .re-remove { margin-top: 8px; }
+.rec-edit .msg { margin-top: 10px; }

@@ -20,6 +20,7 @@ var History = {
   /** 記録の画面を開く。after: 表示し終わったあとにすること（音声で開いたときの読み上げなど） */
   show: function (month, after) {
     S.view = 'history';
+    if (window.RecEdit && RecEdit.cur && !RecEdit.cur.athleteId) RecEdit.cur = null;   // v107
     // v62：下のバーなどから開き直したとき（month を渡さないとき）は、前に見ていた月と日をそのまま出す
     var keep = month === undefined && History.data ? { month: History.data.month, sel: History.selected } : null;
     if (keep) month = keep.month === History.data.current ? '' : keep.month;
@@ -131,6 +132,13 @@ var History = {
     html += '<button class="btn sub btn-pill block hist-listbtn" data-hist-list="1">' + Icon('file', 18) + '記録一覧を見る</button>';
     html += '</div></div>';
     app.innerHTML = html;
+  },
+
+  /** v107：直した・消したあとのお知らせ（詳しい記録の上に出す。日が無くなったときは上に出す） */
+  flash: '',
+  showFlash: function (text) {
+    if (S.view !== 'history' || document.querySelector('.hist-detail .msg.ok')) return;
+    var top = document.querySelector('.hist-top'); if (top) top.insertAdjacentHTML('beforebegin', msgHtml('ok', text));
   },
 
   // ---- v106：記録の画面のいちばん上に 自己ベスト → ランキング（音声の質問に答えるときと同じ myStats のデータ。新しい集計はしない） ----
@@ -268,17 +276,20 @@ var History = {
       return '<div class="card muted">' + (History.data.sessions.length ? '印の付いた日をタップすると、その日の記録が出ます。' : 'この月のトレーニングの記録はまだありません。') + '</div>';
     }
     var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(date), wd = '日月火水木金土'.charAt(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getDay());
-    var html = '<div class="card hist-detail"><h2>' + Number(m[2]) + '月' + Number(m[3]) + '日（' + wd + '）の記録</h2>';
+    var html = '<div class="card hist-detail"><h2>' + Number(m[2]) + '月' + Number(m[3]) + '日（' + wd + '）の記録</h2>' + (History.flash ? msgHtml('ok', History.flash) : '');
+    History.flash = '';
     list.forEach(function (s) {
       html += '<div class="hist-session"><div class="hist-stitle"><span class="hist-badge ' + History.kindClass(s) + '">' + esc(History.kindLabel(s)) + '</span>' +
         '<b>' + esc(History.title(s)) + '</b></div>' +
         '<div class="muted small">' + esc(s.time) + ' 開始' + (s.minutes !== '' ? '・' + s.minutes + '分' : '') + (s.part ? '・' + esc(s.part) : '') + '</div>';
+      if (RecEdit.is(s.id)) { html += RecEdit.html() + '</div>'; return; }   // v107：直している記録
       if (!s.items.length) html += '<p class="muted small">種目の記録はありません。</p>';
       else {
         html += '<table class="hist-table"><tbody>' + s.items.map(function (it) {
           return '<tr><th>' + esc(it.name) + '</th><td>' + esc(History.setsText(it.sets)) + '</td></tr>';
         }).join('') + '</tbody></table>';
       }
+      if (History.canAdd(date) && s.items.length && !RecEdit.cur) html += '<div class="rec-edit-row">' + RecEdit.btnHtml(s.id) + '</div>';   // v107：3日前までは選手が直せる
       html += History.likeHtml('training', s.id) + '</div>';   // v73：いいね
     });
     html += History.condHtml(date);   // その日のコンディション（v33）
@@ -352,6 +363,7 @@ app.addEventListener('click', function (e) {
   if (aBtn) { History.addOpen = aBtn.dataset.histAdd; History.render(); return; }
   var dBtn = e.target.closest('[data-hist-day]');
   if (dBtn && !dBtn.disabled) {
+    if (RecEdit.cur) RecEdit.cur = null;   // v107：ほかの日を開いたら、直している途中の内容はやめる
     History.selected = dBtn.dataset.histDay;
     History.addOpen = '';
     History.listOpen = false;   // v104b：一覧から押したときは、カレンダーに戻ってその日の記録を出す
@@ -359,4 +371,135 @@ app.addEventListener('click', function (e) {
     var det = document.querySelector('.hist-detail');
     if (det && det.scrollIntoView) det.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+});
+
+/**
+ * ============================================================================
+ * v107：保存したトレーニングの記録を直す・消す（RecEdit）。選手の記録の画面と、スタッフの選手の個人ページで同じ部品を使う
+ * ============================================================================
+ *   ・選手 … 記録のカレンダーで選んだ日の記録の「直す」（今日から MAX_BACKDATE_DAYS 日前まで）
+ *   ・スタッフ（管理者・トレーナー）… 個人ページのトレーニング記録の「直す」（すべての記録）
+ *   ・直せるのは 重さ・回数・セットの数（1〜6）と、種目を消すこと。丸ごと消すときは端末の確認を出す
+ *   ・保存は Apps Script の editSession（記録.gs）。だれが直せるかはサーバーでも確かめる
+ *   RecEdit.cur = { sid, athleteId, date, items: [{ i, name, sets: [{w, r}], del }], err, busy, onDone(res) }
+ */
+var RecEdit = {
+  cur: null,
+  MAX_SETS: 6,
+  /** 直し始める（items は [{ name, sets: [{w, r}] }]。並び＝保存した順） */
+  open: function (sid, items, opt) {
+    RecEdit.cur = { sid: sid, date: opt.date || '', athleteId: opt.athleteId || '', err: '', busy: false, onDone: opt.onDone, rerender: opt.rerender,
+      items: (items || []).map(function (it, i) { return { i: i, name: it.name, del: false, sets: (it.sets || []).map(function (s) { return { w: s.w === null || s.w === undefined ? '' : s.w, r: s.r }; }) }; }) };
+  },
+  is: function (sid) { return !!RecEdit.cur && RecEdit.cur.sid === String(sid); },
+  /** 「直す」ボタン */
+  btnHtml: function (sid) { return '<button class="btn ghost small rec-edit-btn" data-recedit="open" data-sid="' + esc(sid) + '">' + Icon('file', 16) + '直す</button>'; },
+  html: function () {
+    var c = RecEdit.cur;
+    var html = '<div class="rec-edit" data-sid="' + esc(c.sid) + '"><p class="muted small">重さ・回数を直して「保存する」を押してね。セットや種目を消すこともできるよ。</p>';
+    c.items.forEach(function (it, i) {
+      html += '<div class="re-item' + (it.del ? ' del' : '') + '"><div class="re-head"><b>' + esc(it.name) + '</b>' +
+        '<button class="btn ghost small" data-recedit="' + (it.del ? 'undel' : 'del') + '" data-i="' + i + '">' + (it.del ? '元に戻す' : Icon('trash', 16) + 'この種目を消す') + '</button></div>';
+      if (it.del) { html += '<p class="muted small">この種目は消されるよ。</p></div>'; return; }
+      html += it.sets.map(function (s, j) {
+        return '<div class="re-set"><span class="set-no">' + (j + 1) + '</span>' +
+          '<label class="num"><input type="number" inputmode="decimal" step="0.5" min="0" max="500" class="re-w" data-i="' + i + '" data-j="' + j + '" value="' + esc(s.w) + '" aria-label="' + (j + 1) + 'セット目の重量"><span>kg</span></label>' +
+          '<label class="num reps"><input type="number" inputmode="numeric" min="0" max="200" class="re-r" data-i="' + i + '" data-j="' + j + '" value="' + esc(s.r) + '" aria-label="' + (j + 1) + 'セット目の回数"><span>回</span></label>' +
+          (it.sets.length > 1 ? '<button class="btn ghost icon-btn" data-recedit="delSet" data-i="' + i + '" data-j="' + j + '" aria-label="' + (j + 1) + 'セット目を消す">' + Icon('close', 18) + '</button>' : '<span class="icon-space"></span>') + '</div>';
+      }).join('');
+      if (it.sets.length < RecEdit.MAX_SETS) html += '<button class="btn ghost small" data-recedit="addSet" data-i="' + i + '">＋セット</button>';
+      html += '</div>';
+    });
+    html += (c.err ? msgHtml('error', c.err) : '') +
+      '<div class="re-actions"><button class="btn btn-pill" data-recedit="save"' + (c.busy ? ' disabled' : '') + '>' + Icon('check', 18) + (c.busy ? '保存しています…' : '保存する') + '</button>' +
+      '<button class="btn ghost" data-recedit="cancel"' + (c.busy ? ' disabled' : '') + '>やめる</button></div>' +
+      '<button class="btn ghost small danger-text re-remove" data-recedit="remove"' + (c.busy ? ' disabled' : '') + '>' + Icon('trash', 16) + 'この記録を丸ごと消す</button></div>';
+    return html;
+  },
+  /** 入力欄の値を cur に取り込む（描き直す前に呼ぶ） */
+  read: function () {
+    var c = RecEdit.cur; if (!c) return;
+    Array.prototype.forEach.call(document.querySelectorAll('.rec-edit .re-w, .rec-edit .re-r'), function (el) {
+      var it = c.items[Number(el.dataset.i)], s = it && it.sets[Number(el.dataset.j)];
+      if (!s) return;
+      if (el.classList.contains('re-w')) s.w = el.value === '' ? '' : Number(el.value); else s.r = el.value === '' ? '' : Number(el.value);
+    });
+  },
+  /** 送る前の確認（明らかな入力ミス） */
+  check: function () {
+    var c = RecEdit.cur, bad = '';
+    c.items.forEach(function (it) {
+      if (it.del || bad) return;
+      it.sets.forEach(function (s, j) {
+        if (bad) return;
+        if (s.r === '' || isNaN(Number(s.r)) || Number(s.r) < 0 || Number(s.r) > 200) bad = it.name + 'の' + (j + 1) + 'セット目の回数を入れてね（0〜200）。';
+        else if (s.w !== '' && (isNaN(Number(s.w)) || Number(s.w) < 0 || Number(s.w) > 500)) bad = it.name + 'の' + (j + 1) + 'セット目の重量が正しくないよ（0〜500kg）。';
+      });
+    });
+    return bad;
+  },
+  send: function (remove) {
+    var c = RecEdit.cur;
+    var body = { token: S.token, sessionId: c.sid };
+    if (remove) body.remove = true;
+    else body.items = c.items.map(function (it) { return it.del ? { i: it.i, del: true } : { i: it.i, sets: it.sets.map(function (s) { return { w: s.w, r: Number(s.r) }; }) }; });
+    c.busy = true; c.err = ''; c.rerender();
+    Api.call('editSession', body).then(function (res) {
+      var done = c.onDone; RecEdit.cur = null;
+      if (window.QA) QA.reset();   // 自己ベスト・回数の答えを次は読み直す
+      if (done) done(res);
+    }).catch(function (err) {
+      if (RecEdit.cur !== c) return;
+      c.busy = false; c.err = '保存できなかったよ：' + err.message; c.rerender();
+    });
+  },
+  onClick: function (t) {
+    var c = RecEdit.cur, k = t.dataset.recedit;
+    if (k === 'open') return;   // 開くのは各画面（記録の画面・スタッフの個人ページ）が受ける
+    if (!c || c.busy) return;
+    RecEdit.read();
+    var i = Number(t.dataset.i), j = Number(t.dataset.j), it = c.items[i];
+    if (k === 'cancel') { RecEdit.cur = null; c.rerender(); return; }
+    if (k === 'del' && it) it.del = true;
+    if (k === 'undel' && it) it.del = false;
+    if (k === 'delSet' && it && it.sets.length > 1) it.sets.splice(j, 1);
+    if (k === 'addSet' && it && it.sets.length < RecEdit.MAX_SETS) { var last = it.sets[it.sets.length - 1] || { w: '', r: '' }; it.sets.push({ w: last.w, r: last.r }); }
+    if (k === 'save') {
+      var bad = RecEdit.check();
+      if (bad) { c.err = bad; c.rerender(); return; }
+      var allDel = c.items.every(function (x) { return x.del; });
+      if (allDel && !confirm('種目を全部消すと、この日の記録が丸ごと消えます。消しますか？（元に戻せません）')) return;
+      RecEdit.send(false); return;
+    }
+    if (k === 'remove') {
+      if (!confirm((c.date ? Number(c.date.slice(5, 7)) + '月' + Number(c.date.slice(8, 10)) + '日の' : '') + 'この記録を丸ごと消しますか？（元に戻せません）')) return;
+      RecEdit.send(true); return;
+    }
+    c.err = ''; c.rerender();
+  }
+};
+document.addEventListener('click', function (e) {
+  var t = e.target.closest && e.target.closest('[data-recedit]');
+  if (t && !t.disabled) RecEdit.onClick(t);
+});
+
+// v107：選手の記録の画面の「直す」（3日前までの記録）
+app.addEventListener('click', function (e) {
+  if (S.view !== 'history') return;
+  var t = e.target.closest('[data-recedit="open"]');
+  if (!t) return;
+  var s = (History.data.sessions || []).filter(function (x) { return String(x.id) === t.dataset.sid; })[0];
+  if (!s) return;
+  RecEdit.open(String(s.id), s.items, { date: s.date, rerender: function () { History.render(); },
+    onDone: function (res) {
+      var month = History.data.month === History.data.current ? '' : History.data.month, sel = History.selected;
+      History.load(month).then(function () {
+        History.selected = sel; History.flash = res.message;
+        if (S.view === 'history') { History.render(); History.showFlash(res.message); }
+        History.flash = '';
+      }).catch(function (err) { if (S.view === 'history') app.insertAdjacentHTML('afterbegin', msgHtml('error', '記録は直したけど、読み込み直せなかったよ：' + err.message)); });
+      Api.call('home', { token: S.token }).then(function (h) { if (h.role === 'athlete') { S.home = h; Store.set('home', h); } }).catch(function () {});   // 前回の記録・今週の回数を新しく
+    } });
+  History.render();
+  var box = document.querySelector('.rec-edit'); if (box && box.scrollIntoView) box.scrollIntoView({ block: 'center' });
 });

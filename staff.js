@@ -542,6 +542,7 @@ var Staff = {
   physTab: 'inbody',   // フィジカルデータで表示しているほう（'inbody' / 'weight'）
 
   showAthlete: function (id) {
+    if (window.RecEdit) RecEdit.cur = null;   // v107：ほかの選手・開き直しでは、直している途中の内容をやめる
     if (Staff.page !== 'athlete') {   // 一覧などから開いたとき：戻る先を覚えておく
       Staff.returnTo = { tab: Staff.tab, scroll: window.scrollY || 0 };
       try { history.pushState({ staffAthlete: id }, ''); } catch (e) { /* 履歴に足せなくても、画面の「戻る」で戻れる */ }
@@ -643,16 +644,21 @@ var Staff = {
       '<nav class="ath-jump"><a href="#athTraining">トレーニング記録</a><a href="#athCondition">コンディション記録</a><a href="#athPhysical">フィジカルデータ</a></nav>';
 
     // 1. トレーニング記録（直近20回）。1行に1回、押すと種目とセットが開く
-    var html = '<section class="sec" id="athTraining"><h2>トレーニング記録（直近' + d.sessions.length + '回）</h2>';
+    var html = '<section class="sec" id="athTraining"><h2>トレーニング記録（直近' + d.sessions.length + '回）</h2>' + (Staff.recMsg ? msgHtml('ok', Staff.recMsg) : '');
+    Staff.recMsg = '';
     if (!d.sessions.length) html += '<p class="muted">記録はまだありません。</p>';
     else html += '<div class="ath-sessions">' + d.sessions.map(function (s) {
-      return '<details class="ath-session"><summary><span class="ath-date">' + esc(Number(s.date.slice(5, 7)) + '/' + Number(s.date.slice(8, 10))) + '</span>' +
+      var editing = RecEdit.is(s.id);   // v107：直している記録は開いたまま、表の代わりに入力欄
+      return '<details class="ath-session"' + (editing ? ' open' : '') + '><summary><span class="ath-date">' + esc(Number(s.date.slice(5, 7)) + '/' + Number(s.date.slice(8, 10))) + '</span>' +
         '<span class="ath-title">' + esc(s.type === 'チーム' ? 'Day' + s.day : '自分のメニュー' + (s.myMenu ? '「' + s.myMenu + '」' : '')) + (s.part ? '<span class="muted small">（' + esc(s.part) + '）</span>' : '') + '</span>' +
         '<span class="muted small">' + (s.records.length ? s.records.length + '種目' : '') + (s.minutes !== '' && s.minutes !== undefined ? '・' + esc(s.minutes) + '分' : '') + '</span>' +
         Staff.likeCountHtml('training', s.id) + '</summary>' +
-        '<table class="tbl">' + s.records.map(function (r) {
-          return '<tr><td>' + esc(r.name) + (r.kind !== 'メニュー通り' ? ' <span class="tag off">' + esc(r.kind) + '</span>' : '') + '</td><td class="small">' + esc(r.sets) + '</td></tr>';
-        }).join('') + '</table>' + Staff.likeBox('training', s.id) + '</details>';   // v73：いいね
+        (editing ? RecEdit.html() : '<table class="tbl">' + s.records.map(function (r) {
+          return '<tr><td>' + esc(r.name) + (r.kind !== 'メニュー通り' ? ' <span class="tag off">' + esc(r.kind) + '</span>' : '') +
+            (/修正（/.test(r.memo || '') ? ' <span class="tag off">' + esc((r.memo.match(/修正（[^）]*）/) || [''])[0]) + '</span>' : '') + '</td><td class="small">' + esc(r.sets) + '</td></tr>';
+        }).join('') + '</table>' +
+          (d.canEdit && s.records.length && !RecEdit.cur && s.records.every(function (r) { return r.list; }) ? '<div class="rec-edit-row">' + RecEdit.btnHtml(s.id) + '</div>' : '')) +   // v107：管理者・トレーナーはすべての記録を直せる
+        Staff.likeBox('training', s.id) + '</details>';   // v73：いいね
     }).join('') + '</div>';
     // 選手が保存した自分のメニュー（見るだけ）
     var mm = d.myMenus || [];
@@ -780,6 +786,23 @@ var Staff = {
     return staffW[staffW.length - 1] || w[w.length - 1] || null;
   },
   likeLoading: '',
+  /** v107：個人ページのトレーニング記録の「直す」 */
+  recEdit: function (sid) {
+    var d = Staff.detail, s = d && (d.sessions || []).filter(function (x) { return String(x.id) === String(sid); })[0];
+    if (!s) return;
+    var aid = d.athlete.id;
+    RecEdit.open(String(s.id), s.records.map(function (r) { return { name: r.name, sets: r.list || [] }; }), { date: s.date, athleteId: aid,
+      rerender: function () { if (Staff.page === 'athlete' && Staff.detail === d) Staff.renderAthlete(); },
+      onDone: function (res) {
+        Api.call('staffAthlete', { token: S.token, athleteId: aid }).then(function (nd) {
+          if (Staff.page !== 'athlete' || !Staff.detail || Staff.detail.athlete.id !== aid) return;
+          Staff.detail = nd; Staff.recMsg = res.message; Staff.renderAthlete();
+        }).catch(function (err) { alert('記録は直しましたが、読み込み直せませんでした：' + err.message); });
+      } });
+    Staff.renderAthlete();
+    var box = document.querySelector('.rec-edit'); if (box && box.scrollIntoView) box.scrollIntoView({ block: 'center' });
+  },
+
   loadLikes: function (id) {
     if (Staff.likeLoading === id) return;
     Staff.likeLoading = id;
@@ -858,6 +881,9 @@ function uniq(arr) { var o = []; arr.forEach(function (v) { if (o.indexOf(v) < 0
 
 // スタッフ画面の操作の振り分け
 app.addEventListener('click', function (e) {
+  // v107：個人ページのトレーニング記録の「直す」（管理者・トレーナー）
+  var re = e.target.closest('[data-recedit="open"]');
+  if (re && S.view === 'staff' && Staff.page === 'athlete') { e.preventDefault(); Staff.recEdit(re.dataset.sid); return; }
   // v66：個人ページの上の「トレーニング記録・コンディション記録・フィジカルデータ」は、同じページの中を動くだけにする
   //   （#〜 のリンクのままだとブラウザの履歴が変わり、popstate で「戻る」と同じ扱いになって元の画面に戻ってしまっていた）
   var jump = e.target.closest('.ath-jump a');
