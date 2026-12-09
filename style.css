@@ -1972,3 +1972,18 @@ body[data-view="login"]:not(.is-staff) .login .input-pill:focus { outline: 2px s
 .dash-alert { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 10px; }
 .dash-alert .ic { flex: none; margin-top: 2px; }
 .dash-alert .btn { margin-left: 4px; min-height: 36px; }
+
+/* ===== v110：種目ライブラリ（部位ごと・部位で絞る）・最近やった種目のボタン ===== */
+.tr-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+.tr-chip { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-strong, #E0DDE6); background: var(--color-paper); color: var(--color-text); font: inherit; font-size: .88rem; font-weight: 700; cursor: pointer; }
+.tr-chip.on { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
+.tr-grp { border-top: 1px solid var(--line, #ECEAF0); }
+.tr-grp-head { display: flex; align-items: center; gap: 8px; min-height: 48px; cursor: pointer; list-style: none; padding: 0 2px; }
+.tr-grp-head::-webkit-details-marker { display: none; }
+.tr-grp-head .tr-grp-n { margin-left: auto; }
+.tr-grp-head::after { content: ''; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin: 0 6px 4px 4px; transition: transform .15s; }
+.tr-grp[open] > .tr-grp-head::after { transform: rotate(-135deg); margin-bottom: -2px; }
+.tr-grp .tr-ex { padding-left: 12px; }
+.quick-add { margin: 6px 0 10px; }
+.quick-add-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.quick-add-btns .btn { min-height: 40px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

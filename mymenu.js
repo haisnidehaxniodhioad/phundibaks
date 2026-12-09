@@ -84,6 +84,7 @@ var MyMenu = {
           '<button class="btn ghost icon-btn danger-text" data-mm="del" data-i="' + i + '" aria-label="消す">' + Icon('trash', 20) + '</button></div>' +
           '<div class="mm-nums">' + num('mm-sets', i, it.sets, 'セット', 6) + num('mm-reps', i, it.reps, '回数', 100) + num('mm-rest', i, it.rest, 'レスト(秒)', 900) + '</div></div>';
       }).join('') +
+      quickAddHtml(e.items.map(function (it) { return it.name; }), 'mm') +   // v110：最近やった種目を1回押すだけで足す
       '<button class="btn sub btn-pill block" data-mm="add">' + Icon('plus', 18) + '種目を追加</button>' +
       '<datalist id="exList">' + S.home.exercises.map(function (x) { return '<option value="' + esc(x.name) + '">'; }).join('') + '</datalist></section>' +
       // v106：入れ終わったところ（画面のいちばん下）にも保存のボタン（下のバーの「保存する」と同じ動き）
@@ -232,6 +233,11 @@ MyMenu.onClick = function (t) {
     case 'up': case 'down': MyMenu.readForm(); var j = i + (t.dataset.mm === 'up' ? -1 : 1);
       var tmp = ed.items[i]; ed.items[i] = ed.items[j]; ed.items[j] = tmp; MyMenu.renderEdit(); break;
     case 'save': MyMenu.save(); break;
+    case 'addQuick': MyMenu.readForm();   // v110：最近やった種目のボタン（空の行があればそこに入れる）
+      var lastRow = ed.items[ed.items.length - 1], empty = ed.items.filter(function (x) { return !x.name; })[0];
+      if (empty) empty.name = t.dataset.name;
+      else ed.items.push({ name: t.dataset.name, sets: lastRow ? lastRow.sets : 3, reps: lastRow ? lastRow.reps : 10, rest: lastRow ? lastRow.rest : 60 });
+      MyMenu.renderEdit(); break;
     case 'remove': MyMenu.remove(); break;
     case 'saveFinish': MyMenu.saveFromFinish(t.dataset.over === '1'); break;
   }
@@ -301,18 +307,30 @@ var Training = {
     html += '<div class="tr-grid tr-stack' + (Training.ex ? ' tr-has-detail' : '') + '"><div class="tr-left">' + left + '</div><div class="tr-right">' + lib + '</div></div>';
     html += '<p class="ver">' + esc(APP_VERSION) + '</p>';
     app.innerHTML = html;
+    if (!Training.ex && Training.part) Training.filter('');   // v110：部位で絞っていたら、描き直したあとも絞る
     if (Training.ex) Training.loadStats();
   },
 
   /** 種目一覧（名前で探せる） */
+  // v110：種目ライブラリは部位ごとのまとまり（押すと開く）＋名前の検索＋部位で絞るボタン（keke さんの決定：種目一覧 A・検索 C の代わりの案）
+  PARTS: ['上半身', '下半身', '全身', 'その他'],
+  part: '',          // 部位で絞る（'' ＝すべて）。画面の中だけで覚える
+  openParts: {},     // 開いている部位のまとまり
   listHtml: function () {
     var list = Training.exercises();
     if (!list.length) return '';
+    var groups = {};
+    list.forEach(function (e) { var k = Training.PARTS.indexOf(e.part) >= 0 ? e.part : 'その他'; (groups[k] = groups[k] || []).push(e); });
+    var chip = function (k, label) { return '<button class="tr-chip' + (Training.part === k ? ' on' : '') + '" data-trpart="' + k + '" aria-pressed="' + (Training.part === k) + '">' + label + '</button>'; };
     return '<section class="hcard tr-list"><div class="hcard-head"><span class="kicker">種目一覧</span><span class="small muted">' + list.length + '種目</span></div>' +
       '<input id="trSearch" type="search" placeholder="種目名で探す" autocomplete="off" aria-label="種目名で探す">' +
-      '<div class="tr-ex-list">' + list.map(function (e) {
-        return '<button class="tr-ex" data-act="trEx" data-name="' + esc(e.name) + '" data-key="' + esc(Training.searchKey(e.name + ' ' + (e.aliases || ''))) + '">' +
-          '<span class="tr-ex-name">' + esc(e.name) + '</span><span class="small muted">' + esc([e.part, e.category].filter(String).join('・')) + '</span>' + Icon('right', 16) + '</button>';
+      '<div class="tr-chips" role="group" aria-label="部位で絞る">' + chip('', 'すべて') + Training.PARTS.filter(function (k) { return k !== 'その他' && groups[k]; }).map(function (k) { return chip(k, k); }).join('') + '</div>' +
+      '<div class="tr-ex-list">' + Training.PARTS.filter(function (k) { return groups[k]; }).map(function (k) {
+        return '<details class="tr-grp" data-part="' + k + '"' + (Training.openParts[k] ? ' open' : '') + '><summary class="tr-grp-head"><b>' + k + '</b><span class="small muted tr-grp-n">' + groups[k].length + '</span></summary>' +
+          groups[k].map(function (e) {
+            return '<button class="tr-ex" data-act="trEx" data-name="' + esc(e.name) + '" data-part="' + k + '" data-key="' + esc(Training.searchKey(e.name + ' ' + (e.aliases || ''))) + '">' +
+              '<span class="tr-ex-name">' + esc(e.name) + '</span><span class="small muted">' + esc(e.category || '') + '</span>' + Icon('right', 16) + '</button>';
+          }).join('') + '</details>';
       }).join('') + '</div><p class="muted small tr-ex-none" hidden>見つかりませんでした。</p></section>';
   },
 
@@ -389,10 +407,34 @@ var Training = {
   },
 
   /** 種目一覧の絞り込み（画面は描き直さない：入力中の文字が消えないように） */
+  /** v110：名前（q）と部位（Training.part）で絞る。探しているときは、当てはまる種目があるまとまりを開く */
   filter: function (q) {
-    var key = Training.searchKey(q || ''), shown = 0;
-    app.querySelectorAll('.tr-ex').forEach(function (b) { var ok = !key || b.dataset.key.indexOf(key) >= 0; b.hidden = !ok; if (ok) shown++; });
+    var key = Training.searchKey(q || ''), part = Training.part, shown = 0, active = !!key || !!part;
+    app.querySelectorAll('.tr-ex').forEach(function (b) {
+      var ok = (!key || b.dataset.key.indexOf(key) >= 0) && (!part || b.dataset.part === part);
+      b.hidden = !ok; if (ok) shown++;
+    });
+    app.querySelectorAll('.tr-grp').forEach(function (g) {
+      var n = g.querySelectorAll('.tr-ex:not([hidden])').length;
+      g.hidden = n === 0;
+      var cnt = g.querySelector('.tr-grp-n'); if (cnt) cnt.textContent = active ? n + ' / ' + g.querySelectorAll('.tr-ex').length : g.querySelectorAll('.tr-ex').length;
+      if (active) g.open = n > 0; else g.open = !!Training.openParts[g.dataset.part];
+    });
     var none = app.querySelector('.tr-ex-none'); if (none) none.hidden = shown > 0;
   }
 };
 app.addEventListener('input', function (e) { if (e.target.id === 'trSearch') Training.filter(e.target.value); });
+// v110：部位で絞るボタン・まとまりの開閉（開いたまとまりは画面の中だけで覚える）
+app.addEventListener('click', function (e) {
+  var c = e.target.closest('[data-trpart]');
+  if (!c) return;
+  Training.part = Training.part === c.dataset.trpart ? '' : c.dataset.trpart;
+  app.querySelectorAll('[data-trpart]').forEach(function (b) { var on = b.dataset.trpart === Training.part; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  var q = document.getElementById('trSearch'); Training.filter(q ? q.value : '');
+});
+app.addEventListener('toggle', function (e) {
+  var g = e.target;
+  if (!g.classList || !g.classList.contains('tr-grp')) return;
+  var q = document.getElementById('trSearch');
+  if (!(q && q.value) && !Training.part) Training.openParts[g.dataset.part] = g.open;   // 探しているときの自動の開閉は覚えない
+}, true);

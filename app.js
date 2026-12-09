@@ -8,7 +8,7 @@
  * トレーニング中の記録（draft）は端末に一時保存するので、画面を閉じても続きから再開できる。
  */
 // アプリの版（画面の右上やログイン画面に表示される。更新が反映されたかの確認に使う）
-var APP_VERSION = 'v109 2026-12-09';
+var APP_VERSION = 'v110 2026-12-09';
 // 利用者に見せるアプリの名前（v59）。config.js の APP_NAME は変えずに残し、画面の表示にはこちらを使う
 var BRAND = 'RIKKIO CORE';   // v103：アプリの名前（ログイン画面の見出し）。ロゴの「RIKKIO」（チーム名）は変えない
 /** v97：ロゴ（assets/logo）。v105：アプリのロゴ「RC｜RIKKIO CORE」に置きかえた（ファイル名は同じ）
@@ -514,7 +514,7 @@ function renderSession() {
     html += '</section>';
   }
 
-  html += '<div class="card soft"><label for="addName">種目を追加</label><div class="row nowrap">' +
+  html += '<div class="card soft"><label for="addName">種目を追加</label>' + quickAddHtml(S.draft.items.map(function (it) { return it.name; }), 'act') + '<div class="row nowrap">' +
     '<input id="addName" class="input-pill" list="exList" placeholder="例：デッドリフト" style="flex:1">' +
     '<button class="btn btn-pill" data-act="addItem">追加</button></div><datalist id="exList">' +
     S.home.exercises.map(function (e) { return '<option value="' + esc(e.name) + '">'; }).join('') + '</datalist></div></div>';
@@ -646,6 +646,25 @@ function remainingItems() {
     if (it.sets.some(function (x) { return !x.done; })) list.push({ name: it.name, index: i });
   });
   return list;
+}
+
+/**
+ * v110：最近やった種目のボタン（トレーニング中の「種目を追加」と、自分のメニューの編集）。1回押すだけで足せる
+ *   並び：前回の記録（S.home.latest）の新しい順。もう入っている種目は出さない。最大6つ
+ *   kind：'act'（トレーニング中。data-act="addQuick"）／'mm'（自分のメニュー。data-mm="addQuick"）
+ */
+function recentExercises(n, except) {
+  var L = (S.home && S.home.latest) || {}, skip = {};
+  (except || []).forEach(function (x) { skip[x] = true; });
+  return Object.keys(L).filter(function (k) { return !skip[k] && L[k] && L[k].date; })
+    .sort(function (a, b) { return L[a].date < L[b].date ? 1 : L[a].date > L[b].date ? -1 : a.localeCompare(b, 'ja'); }).slice(0, n || 6);
+}
+function quickAddHtml(except, kind) {
+  var list = recentExercises(6, except);
+  if (!list.length) return '';
+  return '<div class="quick-add"><span class="muted small">最近やった種目</span><div class="quick-add-btns">' + list.map(function (n) {
+    return '<button class="btn sub btn-pill small" data-' + (kind === 'mm' ? 'mm' : 'act') + '="addQuick" data-name="' + esc(n) + '">' + Icon('plus', 16) + esc(n) + '</button>';
+  }).join('') + '</div></div>';
 }
 
 function addItem() {
@@ -897,6 +916,8 @@ function onAct(t) {
     case 'moveDown': moveItem(i, 1); break;
     case 'resetOrder': if (confirm('メニューの元の順番に戻しますか？')) resetOrder(); break;
     case 'addItem': addItem(); break;
+    case 'addQuick': var qex = findExercise(t.dataset.name);   // v110：最近やった種目のボタン
+      S.draft.items.push(makeItem({ name: qex ? qex.name : t.dataset.name, category: qex ? qex.category : '' }, false)); saveDraft(); renderSession(); break;
     case 'finish': renderFinish(); break;
     // v33：コンディション（condition.js）
     case 'condOpen': Condition.open(S.view === 'afterSave' ? S.condDate : null); break;
