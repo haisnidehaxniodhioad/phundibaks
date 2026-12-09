@@ -1962,3 +1962,13 @@ body[data-view="login"]:not(.is-staff) .login .input-pill:focus { outline: 2px s
 .rec-edit .re-actions .btn-pill { flex: 1 1 auto; min-height: 48px; }
 .rec-edit .re-remove { margin-top: 8px; }
 .rec-edit .msg { margin-top: 10px; }
+
+/* ===== v109：言い回しの確認（管理・設定）・ダッシュボードのお知らせ ===== */
+.phrase-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.phrase-item { padding: 10px 2px; border-bottom: 1px solid var(--line, #ECEAF0); }
+.phrase-item .phrase-main { overflow-wrap: anywhere; }
+.phrase-btns { gap: 8px; margin-top: 6px; }
+.phrase-btns .btn { min-height: 40px; }
+.dash-alert { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 10px; }
+.dash-alert .ic { flex: none; margin-top: 2px; }
+.dash-alert .btn { margin-left: 4px; min-height: 36px; }

@@ -7,18 +7,26 @@
  * どちらの形式かは、B列に「身長」があるかどうかで自動で判定する。
  */
 var Importer = {
-  SHEETJS_URL: 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
+  // v109：SheetJS を 0.20.3 に（0.18.5 には、細工した Excel を読むと問題が起きる弱点があった）。
+  //   新しい版は SheetJS 公式の配布元（cdn.sheetjs.com）にしか無い（npm の xlsx は 0.18.5 のまま）。
+  //   公式が読めないとき（学校のネットワークで止められたときなど）だけ、前の版で動かす（取り込み・Excel保存が使えなくならないように）
+  SHEETJS_URL: 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js',
+  SHEETJS_FALLBACK: 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
 
   /** SheetJSを必要になったときだけ読み込む */
   loadLib: function () {
     if (window.XLSX) return Promise.resolve();
-    return new Promise(function (resolve, reject) {
-      var s = document.createElement('script');
-      s.src = Importer.SHEETJS_URL;
-      s.onload = resolve;
-      s.onerror = function () { reject(new Error('Excelを読み取る部品を読み込めませんでした。通信状況を確認してください。')); };
-      document.head.appendChild(s);
-    });
+    var load = function (url) {
+      return new Promise(function (resolve, reject) {
+        var s = document.createElement('script');
+        s.src = url;
+        s.onload = function () { window.XLSX ? resolve() : reject(new Error('empty')); };
+        s.onerror = function () { s.remove(); reject(new Error('load')); };
+        document.head.appendChild(s);
+      });
+    };
+    return load(Importer.SHEETJS_URL).catch(function () { return load(Importer.SHEETJS_FALLBACK); })
+      .catch(function () { throw new Error('Excelを読み取る部品を読み込めませんでした。通信状況を確認してください。'); });
   },
 
   /** ファイルを読み取り、表（2次元の配列）にする */

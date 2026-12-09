@@ -185,7 +185,7 @@ var Phys = {
   /** PDFの1ページ目を読む → { items: [{ s, x, y, w, h }]（pt。y は上からの文字の下端）, canvas（SCALE 倍の画像） } */
   readPdf: function (file) {
     return MenuImport.loadPdfjs().then(function () { return file.arrayBuffer(); }).then(function (buf) {
-      return window.pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+      return window.pdfjsLib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
     }).then(function (doc) { return doc.getPage(1); }).then(function (page) {
       var vp1 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: Phys.SCALE });
       var canvas = document.createElement('canvas');

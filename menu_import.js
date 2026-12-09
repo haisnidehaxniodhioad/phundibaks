@@ -10,6 +10,7 @@
  *     見出しの言葉：「Day 1」（v57b：「A」「B」「C」も。A＝Day1）「カテゴリー」「エクササイズ名」「テンポ」「回数」「セット数」「レスト」「RIR」、下の週の表「Mon〜Sun」
  */
 var MenuImport = {
+  // v109：PDFを読むときは isEvalSupported: false（細工したPDFでプログラムが動く pdf.js の弱点 CVE-2024-4367 への対策。getDocument の3か所）
   PDFJS: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
   WORKER: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js',
   info: null,      // menuInfo の結果
@@ -67,7 +68,7 @@ var MenuImport = {
   /** PDFの文字を、位置つきの一覧にする：[{ s, x, y, w, page }]（y は上から下へ増える。ページごとに 10000 ずらす） */
   readItems: function (file) {
     return MenuImport.loadPdfjs().then(function () { return file.arrayBuffer(); }).then(function (buf) {
-      return window.pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+      return window.pdfjsLib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
     }).then(function (doc) {
       var all = [], chain = Promise.resolve();
       for (var p = 1; p <= Math.min(doc.numPages, 10); p++) (function (p) {
@@ -673,7 +674,7 @@ var ColumnEditor = {
     var e = ColumnEditor.ed; if (!file || !e) return;
     ColumnEditor.busy = 'PDFを読み取っています…'; ColumnEditor.msg = ''; ColumnEditor.render();
     MenuImport.loadPdfjs().then(function () { return file.arrayBuffer(); })
-      .then(function (buf) { return window.pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise; })
+      .then(function (buf) { return window.pdfjsLib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise; })
       .then(function (doc) { return e.mode === '画像' ? ColumnEditor.pagesAsImages(doc) : ColumnEditor.textAndFigures(doc); })
       .then(function (blocks) {
         if (!blocks.length) throw new Error('このPDFから中身を読み取れませんでした。');

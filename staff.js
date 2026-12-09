@@ -80,11 +80,50 @@ var Staff = {
       (o.columnEditor ? item('physImport', '', 'download', 'フィジカル測定の取り込み', '測定会社の「Physical Test Feedback」のPDFから数値を読み取って保存します（PDFは送りません。管理者・トレーナー）') : '') +   // v93
       (o.columnEditor ? item('columns', '', 'book', 'お知らせ・コラムの管理', 'お知らせ・用語の説明などのコラムを追加・修正します（管理者・トレーナー）') : '') +
       (o.admin ? item('admin', '', 'phone', 'ログインの管理', 'ログインしている端末とログインの記録（管理者）') : '') +
+      (o.columnEditor ? item('phrases', '', 'mic', '言い回しの確認' + (o.phrasePending ? '（' + o.phrasePending + '件）' : ''), '選手が音声操作で覚えさせた言い回しを、全員に使えるようにするか決めます（管理者・トレーナー）') : '') +   // v109
       item('guide', 'staff', 'book', '使い方（スタッフ向け）', 'スタッフ画面の使い方') +
       item('guide', 'athlete', 'book', '使い方（選手向け・配る用）', '選手に配る案内') +
-      '</div>' + (o.columnEditor ? Staff.quitHtml() + Staff.sqHtml() + Staff.gradHtml() + Staff.addStaffHtml() : '');
+      '</div>' + (o.columnEditor ? Staff.phraseHtml() + Staff.quitHtml() + Staff.sqHtml() + Staff.gradHtml() + Staff.addStaffHtml() : '');
     app.innerHTML = Staff.frame(html);
     if (o.columnEditor) { Staff.quitFill(); Staff.sqFill(); Staff.gradFill(); }
+    if (Staff.phrase.open && Staff.phrase.focus) { Staff.phrase.focus = false; var ps = document.getElementById('phraseSec'); if (ps && ps.scrollIntoView) ps.scrollIntoView({ block: 'start' }); }
+  },
+
+  // ---- v109：選手が覚えさせた言い回しの確認（管理者・トレーナー）。認めると全員の音声操作に効く ----
+  phrase: { open: false, list: null, msg: '', busy: false, focus: false },
+  VIEW_NAMES: { home: 'ホーム', session: 'トレーニング中', body: 'からだ', all: 'どの画面でも' },
+  phraseHtml: function () {
+    var P = Staff.phrase, list = P.list;
+    var html = '<section class="sec" id="phraseSec"><details class="grad-box"' + (P.open ? ' open' : '') + ' data-phrase-box="1"><summary class="btn sub block">' + Icon('mic', 18) + '言い回しの確認' +
+      (Staff.overview && Staff.overview.phrasePending ? '（' + Staff.overview.phrasePending + '件）' : '') + '</summary>' +
+      '<p class="muted small">選手が「どの操作ですか？」で選んで覚えさせた言い方です。認めるまでは、その選手だけに効きます。認めると、チームの全員の音声操作で使えるようになります。</p>' + (P.msg || '');
+    if (!P.open) return html + '</details></section>';
+    if (!list) return html + '<p class="muted">読み込み中…</p></details></section>';
+    if (!list.length) return html + '<p class="muted">確認待ちの言い回しはありません。</p></details></section>';
+    html += '<ul class="phrase-list">' + list.map(function (p) {
+      var op = (window.Chooser && Chooser.label) ? Chooser.label(p.action, p.value) : p.action + (p.value ? '（' + p.value + '）' : '');
+      return '<li class="phrase-item"><div class="phrase-main"><b>「' + esc(p.phrase.replace(/#/g, '〇')) + '」</b> → ' + esc(op) + '</div>' +
+        '<div class="muted small">' + esc(Staff.VIEW_NAMES[p.view] || p.view) + '・' + esc(p.by) + '・' + esc(p.at) + '・' + p.count + '回' +
+        (p.current ? '<br><span class="ng-text">今は全員「' + esc((window.Chooser && Chooser.label) ? Chooser.label(p.current.action, p.current.value) : p.current.action) + '」で動く言い方です。認めると置きかわります。</span>' : '') + '</div>' +
+        '<div class="row phrase-btns"><button class="btn btn-pill small" data-phrase="ok" data-row="' + p.row + '"' + (P.busy ? ' disabled' : '') + '>認める</button>' +
+        '<button class="btn ghost small" data-phrase="no" data-row="' + p.row + '"' + (P.busy ? ' disabled' : '') + '>認めない</button></div></li>';
+    }).join('') + '</ul><p class="muted small">「〇」は数字（例：「デイ〇を始める」は、どのDayでも使えます）。</p>';
+    return html + '</details></section>';
+  },
+  phraseLoad: function () {
+    var P = Staff.phrase;
+    return Api.call('phraseList', { token: S.token }).then(function (res) {
+      P.list = res.pending; if (Staff.overview) Staff.overview.phrasePending = res.pending.length;
+      if (Staff.tab === 'manage') Staff.renderManage();
+    }).catch(function (err) { P.msg = msgHtml('error', err.message); P.list = []; if (Staff.tab === 'manage') Staff.renderManage(); });
+  },
+  phraseDecide: function (row, ok) {
+    var P = Staff.phrase, p = (P.list || []).filter(function (x) { return x.row === row; })[0];
+    if (!p || P.busy) return;
+    P.busy = true; P.msg = ''; Staff.renderManage();
+    Api.call('phraseDecide', { token: S.token, row: row, phrase: p.phrase, view: p.view, ok: ok }).then(function (res) {
+      P.busy = false; P.msg = msgHtml('ok', '「' + p.phrase.replace(/#/g, '〇') + '」：' + res.message); P.list = null; Staff.phraseLoad();
+    }).catch(function (err) { P.busy = false; P.msg = msgHtml('error', err.message); P.list = null; Staff.phraseLoad(); });
   },
 
   // ---- v72：選手を選んで「退部」にする（アカウントの停止）・在籍に戻す（管理者・トレーナーの画面だけ） ----
@@ -445,7 +484,10 @@ var Staff = {
     var n = list.length, notDone = list.filter(StaffQA.is.B2).length, condIn = list.filter(function (a) { return a.condCount; }).length;
     var ck = StaffQA.checks(o), past = o.weekEnd < Body.today();
 
-    var html = SoundSwitch.html(false) +   // v100：AIアシスタントの音声の ON/OFF（スタッフはレストタイマーを使わないのでアラームは出さない）
+    // v109：管理者には PIN の失敗が多いときの注意、管理者・トレーナーには確認待ちの言い回し
+    var notes = (o.loginAlert ? '<div class="msg error dash-alert">' + Icon('phone', 18) + '<span>PINの失敗が多くなっています（' + esc(o.loginAlert.at) + '）。だれかがPINを試している可能性があります。<button class="btn ghost small" data-staff="admin">ログインの管理で確かめる</button></span></div>' : '') +
+      (o.phrasePending ? '<div class="msg warn dash-alert">' + Icon('mic', 18) + '<span>確認待ちの言い回しが' + o.phrasePending + '件あります。<button class="btn ghost small" data-staff="phrases">確かめる</button></span></div>' : '');
+    var html = notes + SoundSwitch.html(false) +   // v100：AIアシスタントの音声の ON/OFF（スタッフはレストタイマーを使わないのでアラームは出さない）
       '<div class="card dash-ctl"><div class="row"><button class="btn ghost" data-staff="week" data-v="-7">◀ 前の週</button>' +
       '<b>' + esc(o.weekStart.slice(5).replace('-', '/')) + '〜' + esc(o.weekEnd.slice(5).replace('-', '/')) + '</b>' +
       '<button class="btn ghost" data-staff="week" data-v="7">次の週 ▶</button></div>' +
@@ -881,6 +923,16 @@ function uniq(arr) { var o = []; arr.forEach(function (v) { if (o.indexOf(v) < 0
 
 // スタッフ画面の操作の振り分け
 app.addEventListener('click', function (e) {
+  // v109：言い回しの確認（管理・設定）
+  var pb = e.target.closest('[data-phrase]');
+  if (pb && S.view === 'staff') { Staff.phraseDecide(Number(pb.dataset.row), pb.dataset.phrase === 'ok'); return; }
+  var ps = e.target.closest('[data-phrase-box] > summary');
+  if (ps && S.view === 'staff') {
+    e.preventDefault();
+    Staff.phrase.open = !Staff.phrase.open; Staff.phrase.msg = '';
+    if (Staff.phrase.open) { Staff.phrase.list = null; Staff.renderManage(); Staff.phraseLoad(); } else Staff.renderManage();
+    return;
+  }
   // v107：個人ページのトレーニング記録の「直す」（管理者・トレーナー）
   var re = e.target.closest('[data-recedit="open"]');
   if (re && S.view === 'staff' && Staff.page === 'athlete') { e.preventDefault(); Staff.recEdit(re.dataset.sid); return; }
@@ -930,6 +982,7 @@ app.addEventListener('click', function (e) {
     case 'roster': Roster.open(); break;
     case 'menuImport': MenuImport.open(); break;
     case 'admin': Admin.show('accounts'); break;
+    case 'phrases': Staff.phrase.open = true; Staff.phrase.focus = true; Staff.phrase.list = null; Staff.phrase.msg = ''; Staff.tab = 'manage'; Staff.render(); Staff.phraseLoad(); break;   // v109
     case 'columns': ColumnEditor.open(); break;   // コラムの管理（v56）   // ログインの管理（v53）
     case 'quitApply': Staff.quitApply(); break;   // v72：退部にする・在籍に戻す（管理・設定）
     case 'quitMode': Staff.quit.mode = v === 'back' ? 'back' : 'quit'; Staff.quitPicked = {}; Staff.quit.open = true; Staff.renderManage(); break;
@@ -1061,6 +1114,7 @@ var Admin = {
     var html = '<div class="card"><h2>いまログイン中</h2><div class="adm-sum">' +
       Admin.stat('phone', 'スマホ', t['スマホ']) + Admin.stat('tablet', 'タブレット', t['タブレット']) + Admin.stat('monitor', 'PC', t['PC']) +
       (t['不明'] ? Admin.stat('question', '不明', t['不明']) : '') + '</div>' +
+      (d.loginAlert ? '<p class="msg error">PINの失敗が多いため、' + esc(d.loginAlert.at) + ' に警戒モード（1人2回で60分以上ロック）になりました。今の1時間の失敗：' + d.loginAlert.recent + '回。「ログインの記録」で、どのIDが狙われているか確かめてください。心配なときは、そのIDのPINを変えてください。</p>' : '') +   // v109
       '<p class="muted small">' + d.accounts.length + '人・合計' + sum + '台。最近7日のログインの失敗：' +
       (d.fails7 ? '<b class="ng-text">' + d.fails7 + '回</b>（「ログインの記録」で確かめる）' : '0回') + '</p>' +
       (t['不明'] ? '<p class="muted small">「不明」は v53 より前にログインした端末です。ログインし直すと種類が分かります。</p>' : '') + '</div>';
