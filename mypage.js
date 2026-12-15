@@ -1,7 +1,7 @@
 /**
  * mypage.js ― 選手のマイページ（v47。S.view = 'mypage'。下のバーの右端「マイページ」から開く）
  *
- *   上から：プロフィール（見るだけ）→ トレーニングのまとめ → フィジカルのまとめ → コンディションの推移 → 設定
+ *   上から：プロフィール（見るだけ。v113：身長だけは「直す」で本人が直せる＝API changeHeight）→ トレーニングのまとめ → フィジカルのまとめ → コンディションの推移 → 設定
  *     プロフィール      … 選手マスタの内容（API myPage。マイページ.gs）。間違いはスタッフに直してもらう
  *     トレーニングのまとめ … 回数・セット数・時間と、種目ごとの自己ベスト（API myStats。qa.js と同じデータを使い回す）。記録のカレンダーへのボタン
  *     フィジカルのまとめ … 最新のInBodyと体重の週平均（API myBody）。体組成レポートへのボタン
@@ -18,6 +18,7 @@ var MyPage = {
 
   show: function (after) {
     S.view = 'mypage';
+    MyPage.heightOpen = false; MyPage.heightMsg = '';   // v113
     app.innerHTML = '<div class="loading">読み込み中…</div>';
     var need = [Api.call('myPage', { token: S.token }).then(function (res) { MyPage.data = res; })];
     if (!QA.fresh('stats')) need.push(QA.load('stats'));
@@ -71,12 +72,21 @@ var MyPage = {
   },
 
   // ---------------- プロフィール ----------------
+  heightOpen: false,   // v113：身長を直す欄を開いているか
+  heightMsg: '',       // v113：身長を直したあと・エラーのお知らせ（HTML）
   profileHtml: function (p) {
     var row = function (label, v) { return '<tr><td>' + label + '</td><td class="r">' + (v ? esc(v) : '<span class="muted">-</span>') + '</td></tr>'; };
+    // v113：身長だけは自分で直せる（「直す」で入力欄を開く）
+    var hRow = '<tr class="mp-height"><td>身長</td><td class="r">' + (p.height ? esc(p.height) + ' cm' : '<span class="muted">-</span>') +
+      (MyPage.heightOpen ? '' : ' <button class="btn ghost small mp-h-edit" data-mp="heightEdit">直す</button>') + '</td></tr>';
+    var hForm = MyPage.heightOpen ? '<form class="mp-height-form" data-mp-form="height" autocomplete="off">' +
+      '<label>身長（cm）<input type="number" inputmode="decimal" step="0.1" min="140" max="220" id="mpHeight" value="' + esc(p.height || '') + '" placeholder="例 178.5"></label>' +
+      '<div class="row"><button class="btn" type="submit">保存する</button><button class="btn ghost" type="button" data-mp="heightCancel">やめる</button></div>' +
+      '<p class="muted small">140〜220 cm で、小数は1けたまで入れられるよ。FFMI の目安やコメントに使うよ。</p></form>' : '';
     return '<div class="group" id="mpProfile"><h2 class="mp-h">プロフィール</h2><table class="line-table"><tbody>' +
       row('選手ID', p.id) + row('学年', p.grade + (p.enrollYear ? '（' + p.enrollYear + '年度入学）' : '')) + row('ポジション', p.position) +
-      row('チーム', p.team) + row('使うメニュー', p.menuId) + row('身長', p.height ? p.height + ' cm' : '') + row('出身校', p.school) +
-      '</tbody></table><p class="muted small">ここは見るだけだよ。間違っていたら、スタッフに伝えてね。</p></div>';
+      row('チーム', p.team) + row('使うメニュー', p.menuId) + hRow + row('出身校', p.school) +
+      '</tbody></table>' + (MyPage.heightMsg || '') + hForm + '<p class="muted small">身長は「直す」で自分で直せるよ。ほかが間違っていたら、スタッフに伝えてね。</p></div>';
   },
 
   // ---------------- トレーニングのまとめ ----------------
@@ -153,6 +163,20 @@ var MyPage = {
     }).catch(function (err) { bad(err.message); });
   },
 
+  // v113：身長を保存する
+  saveHeight: function () {
+    var text = String((document.getElementById('mpHeight') || {}).value || '').trim(), h = Number(text);
+    var bad = function (m) { MyPage.heightMsg = msgHtml('error', m); MyPage.render(); MyPage.scrollTo('mpProfile'); };
+    if (!/^\d{3}(\.\d)?$/.test(text) || !(h >= 140 && h <= 220)) return bad('身長は 140〜220 cm の数字で入れてね（小数は1けたまで）。');
+    var btn = app.querySelector('.mp-height-form button[type="submit"]'); if (btn) { btn.disabled = true; btn.textContent = '保存しています…'; }
+    Api.call('changeHeight', { token: S.token, height: text }).then(function (res) {
+      if (MyPage.data && MyPage.data.profile) MyPage.data.profile.height = String(res.height);
+      if (window.QA && QA.reset) QA.reset();   // 身長を使うデータ（コーチの答え）を読み直す
+      MyPage.heightOpen = false; MyPage.heightMsg = msgHtml('ok', '身長を ' + res.height + ' cm にしたよ。');
+      if (S.view === 'mypage') { MyPage.render(); MyPage.scrollTo('mpProfile'); }
+    }).catch(function (err) { bad(err.message); });
+  },
+
   scrollTo: function (id) {
     var el = document.getElementById(id);
     if (el) setTimeout(function () { el.scrollIntoView({ block: 'start' }); }, 0);
@@ -191,7 +215,7 @@ var MyPage = {
   profileText: function () {
     var p = (MyPage.data && MyPage.data.profile) || {};
     if (!p.name) return 'プロフィールだよ。';
-    return 'プロフィールだよ。' + [p.grade, p.position, p.team ? p.team + 'チーム' : ''].filter(String).join('、') + (p.height ? '、身長' + p.height + 'センチ' : '') + 'になってるよ。間違っていたらスタッフに伝えてね。';
+    return 'プロフィールだよ。' + [p.grade, p.position, p.team ? p.team + 'チーム' : ''].filter(String).join('、') + (p.height ? '、身長' + p.height + 'センチ' : '') + 'になってるよ。身長は「直す」で自分で直せるよ。ほかが間違っていたらスタッフに伝えてね。';
   }
 };
 
@@ -201,9 +225,13 @@ app.addEventListener('click', function (e) {
   if (!t || S.view !== 'mypage') return;
   if (t.dataset.mp === 'body') { Body.tab = t.dataset.v; Body.showMine(); }
   if (t.dataset.mp === 'theme') { Theme.set(t.dataset.v); var y = window.scrollY; MyPage.render(); window.scrollTo(0, y); return; }   // v62：表示モード
+  if (t.dataset.mp === 'heightEdit') { MyPage.heightOpen = true; MyPage.heightMsg = ''; MyPage.render(); MyPage.scrollTo('mpProfile'); var i = document.getElementById('mpHeight'); if (i) i.focus(); return; }   // v113
+  if (t.dataset.mp === 'heightCancel') { MyPage.heightOpen = false; MyPage.heightMsg = ''; MyPage.render(); MyPage.scrollTo('mpProfile'); return; }
   if (t.dataset.mp === 'allEx') { MyPage.showAll = !MyPage.showAll; MyPage.render(); MyPage.scrollTo('mpTraining'); }
 });
 app.addEventListener('submit', function (e) {
+  var hf = e.target.closest && e.target.closest('[data-mp-form="height"]');   // v113：身長
+  if (hf) { e.preventDefault(); MyPage.saveHeight(); return; }
   var f = e.target.closest && e.target.closest('[data-mp-form="pin"]');
   if (!f) return;
   e.preventDefault();

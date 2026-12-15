@@ -2033,3 +2033,10 @@ body[data-view="login"]:not(.is-staff) .login .input-pill:focus { outline: 2px s
 #printArea .trend-print .trend-sub { font-size: 9.5px; margin: 4px 0 2px; }
 #printArea .trend-print .trend-sec + .trend-sec { margin-top: 6px; padding-top: 2px; }
 #printArea .trend-two .trend-svg { max-width: 52%; }   /* 1ページに2項目入るようにグラフを少し小さく */
+
+/* ===== v113：マイページで身長を直す ===== */
+.mp-h-edit { margin-left: 8px; padding: 4px 10px; min-height: 0; font-size: .82rem; }
+.mp-height-form { margin: 10px 0 4px; padding: 12px; border-radius: var(--core-r, 12px); background: var(--color-surface); }
+.mp-height-form label { display: block; font-weight: 700; font-size: .9rem; }
+.mp-height-form input { display: block; width: 100%; max-width: 220px; margin-top: 6px; font-size: 1.1rem; }
+.mp-height-form .row { margin-top: 10px; gap: 8px; }
