@@ -2020,3 +2020,16 @@ body[data-view="login"]:not(.is-staff) .login .input-pill:focus { outline: 2px s
 #printArea .trend-print .trend-tbl { width: 100%; table-layout: auto; }
 #printArea .trend-print .trend-tbl th, #printArea .trend-print .trend-tbl td { padding: 3px 2px; font-size: 8.5px; }
 @media (max-width: 599px) { .trend-svg .tg-y, .trend-svg .tg-x, .trend-svg .tg-unit { font-size: 12px; } }
+
+/* ===== v112：チームの推移（体組成は4つの項目を全部並べる） ===== */
+.trend-jump { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.trend-jump .chip { border: 0; cursor: pointer; color: var(--color-text); padding: 6px 11px; font-size: .85rem; }
+.trend-jump .chip:hover { background: var(--color-accent-100); }
+.trend-sec { scroll-margin-top: 80px; }
+.trend-sec + .trend-sec { border-top: 1px solid var(--line, #ECEAF0); margin-top: 18px; padding-top: 4px; }
+.trend-mh { font-size: 1.05rem; color: var(--color-accent-700, #4B2789); }
+.trend-sub { font-size: .85rem; font-weight: 700; margin: 10px 0 4px; color: var(--color-neutral-700, #6B6772); }
+#printArea .trend-print .trend-mh { font-size: 12px; margin: 6px 0 2px; }
+#printArea .trend-print .trend-sub { font-size: 9.5px; margin: 4px 0 2px; }
+#printArea .trend-print .trend-sec + .trend-sec { margin-top: 6px; padding-top: 2px; }
+#printArea .trend-two .trend-svg { max-width: 52%; }   /* 1ページに2項目入るようにグラフを少し小さく */

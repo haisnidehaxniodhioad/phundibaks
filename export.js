@@ -87,6 +87,8 @@ var Export = {
       //   プリンター（Microsoft Print to PDF など）によって使える高さが少し小さいので、1000px を目安にする
       var h = sec.offsetHeight;   // レポートのページだけ（v111：チームの推移も）（ランキングなどの長い表は、これまでどおり次のページへ続ける）
       if (h > 1000 && sec.querySelector('.report-card, .trend-print')) sec.style.zoom = String(Math.floor(1000 / h * 1000) / 1000);
+      // v112：チームの推移は表とグラフが紙の幅いっぱいに広がるので、縮めたときは測ったときの幅（700px）に固定する（広がって高さが戻らないように）
+      if (sec.style.zoom && sec.querySelector('.trend-print')) sec.style.width = '700px';
     });
     if (opt.poster) Export.fitPoster(area);   // v98：名前が列からはみ出さないように、実際の幅を測って文字を小さくする
     area.style.cssText = '';

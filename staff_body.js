@@ -423,19 +423,21 @@ app.addEventListener('change', function (e) {
  *   ・体重：週ごと（直近12週。‹ › で前の12週）。その週で「いちばん多くの人が測った日」の値だけを使う（同じ人数ならあとの日）
  *       ※ この決まりはこの画面だけ。選手1人ずつの体重レポート（週平均）は今のまま
  *   ・画面は1つのグラフに線を重ねる（カテゴリーごと＋全体）＋数字の表。PDF（A4）・Excel は画面で選んだ内容
+ *   ・v112：体組成は 体重・体脂肪率・除脂肪体重・FFMI の4つを全部並べる（PDF は A4縦2枚・Excel は項目ごとのシート）
  *   ・データは今ある staffBody（Staff.body）から画面で計算する（Apps Script は変えない）
  *   ★ 測定日とみなす人数は MIN_DAY、体重の週の数は WEEKS、ポジションの分け方は POS を書きかえる
  */
 var StaffTrend = {
   kind: 'inbody',      // 'inbody' / 'weight'
   group: 'all',        // 'all' / 'grade' / 'team' / 'position'
-  metric: 'ffmi',      // 体組成で見る項目
+  // v112：体組成は4つの項目（体重・体脂肪率・除脂肪体重・FFMI）をいつも全部並べる（keke さんの決定）。並び順は ORDER
   fy: 0,               // 体組成の年度（0＝今の年度）
   page: 0,             // 体重：0＝直近12週、1＝その前の12週 …
   MIN_DAY: 3,
   WEEKS: 12,
   POS: [['投手', ['投手']], ['捕手', ['捕手']], ['内野手', ['一塁手', '二塁手', '三塁手', '遊撃手']], ['外野手', ['外野手']]],
   METRICS: { ffmi: ['FFMI', ''], lbm: ['除脂肪体重', 'kg'], fat: ['体脂肪率', '%'], weight: ['体重（InBody）', 'kg'] },
+  ORDER: ['weight', 'fat', 'lbm', 'ffmi'],   // v112：体組成の項目を並べる順（★ここで並びを変えられる）
   GROUPS: [['all', 'チーム全体'], ['grade', '学年別'], ['team', 'チーム別'], ['position', 'ポジション別']],
   OTHER_COLORS: ['#4B2789', '#2F6FD6', '#D93F3F', '#2E9E55', '#E8A800', '#0E8A8A', '#B4527A', '#7A6A2E'],
 
@@ -475,11 +477,12 @@ var StaffTrend = {
   },
   fyOf: function (d) { var y = Number(d.slice(0, 4)), m = Number(d.slice(5, 7)); return m >= 4 ? y : y - 1; },
   recOn: function (a, d) { return a.inbody.filter(function (r) { return r.date === d; }).pop() || null; },
-  inbodyData: function () {
+  /** m＝項目（weight・fat・lbm・ffmi）。v112 から項目を引数で受け取る */
+  inbodyData: function (m) {
     var people = StaffTrend.people(), allDays = StaffTrend.inbodyDays(people);
     var fys = uniq(allDays.map(StaffTrend.fyOf)).sort().reverse(), fy = StaffTrend.fy || fys[0] || StaffBody.fiscalYear();
     var days = allDays.filter(function (d) { return StaffTrend.fyOf(d) === fy; });
-    var m = StaffTrend.metric, groups = StaffTrend.groupsOf(people);
+    var groups = StaffTrend.groupsOf(people);
     groups.forEach(function (g) {
       g.cells = days.map(function (d) {
         var prev = allDays[allDays.indexOf(d) - 1] || '';
@@ -565,17 +568,33 @@ var StaffTrend = {
         StaffTrend.tableHtml(heads, w.groups, function (c) { return c.avg === null ? '-' : '<b>' + c.avg.toFixed(1) + '</b>' + n(c); }) +
         '<p class="muted small">各週で、いちばん多くの人が体重を測った日（表の見出しの日付）の値だけで平均しています（同じ人数ならあとの日）。ほかの日の値は使いません。在籍中の選手だけ・カテゴリーは今の所属です。</p>';
     }
-    var d = StaffTrend.inbodyData(), m = StaffTrend.METRICS[StaffTrend.metric];
-    StaffTrend.last = { title: 'チームの推移（InBody・' + m[0] + '）', sub: groupName + '・' + d.fy + '年度・' + d.days.length + '回の測定・その日に測った人だけの平均', data: d };
-    if (!d.days.length) return '<p class="muted">' + d.fy + '年度の測定日（' + StaffTrend.MIN_DAY + '人以上が測った日）がありません。</p>';
+    // v112：体組成は4つの項目を全部並べる。inbodyParts が項目ごとの HTML（PDF のページ分けに使う）
+    var parts = StaffTrend.inbodyParts(print);
+    return parts.map(function (x) { return x.html; }).join('');
+  },
+  /** 体組成の中身を項目ごとに分けて返す：[{ key, html }]（最後に FFMI の割合と説明） */
+  inbodyParts: function (print) {
+    var groupName = StaffTrend.GROUPS.filter(function (g) { return g[0] === StaffTrend.group; })[0][1];
+    var n = function (c) { return c.n ? '<span class="tn">n=' + c.n + '</span>' : ''; };
+    var data = {}, out = [];
+    StaffTrend.ORDER.forEach(function (k) { data[k] = StaffTrend.inbodyData(k); });
+    var d = data[StaffTrend.ORDER[0]];
+    StaffTrend.last = { title: 'チームの推移（InBody）', sub: groupName + '・' + d.fy + '年度・' + d.days.length + '回の測定・その日に測った人だけの平均', data: d, all: data };
+    if (!d.days.length) return [{ key: 'none', html: '<p class="muted">' + d.fy + '年度の測定日（' + StaffTrend.MIN_DAY + '人以上が測った日）がありません。</p>' }];
     var heads = d.days.map(function (x) { return Body.dShort(x); });
-    return '<h3 class="trend-h">' + esc(m[0]) + 'の平均（測定日ごと）</h3>' + StaffTrend.chartSvg(heads, d.groups, m[1], print) +
-      StaffTrend.tableHtml(heads, d.groups, function (c) { return c.avg === null ? '-' : '<b>' + c.avg.toFixed(1) + '</b>' + n(c); }) +
-      '<h3 class="trend-h">前回の測定日からの変化（' + esc(m[0]) + '・両方を測った同じ人だけ）</h3>' +
-      StaffTrend.tableHtml(heads, d.groups, function (c) { return c.diff === null ? '-' : '<b class="' + (c.diff > 0 ? 'up' : c.diff < 0 ? 'down' : '') + '">' + StaffTrend.sign(c.diff, 2) + '</b><span class="tn">' + c.dn + '人</span>'; }) +
-      '<h3 class="trend-h">FFMI 21をこえた人・22以上の人の割合</h3>' +
-      StaffTrend.tableHtml(heads, d.groups, function (c) { return c.fn ? '<b>' + StaffTrend.pct(c.over21, c.fn) + '</b><span class="tn">22以上 ' + StaffTrend.pct(c.over22, c.fn) + '</span>' : '-'; }) +
-      '<p class="muted small">測定日＝在籍中の選手のうち' + StaffTrend.MIN_DAY + '人以上がInBodyを測った日。平均・割合は、その日に測った人だけで出しています（n＝人数）。前回からの変化は、1つ前の測定日と両方を測った人だけの平均の差です。在籍中の選手だけ・カテゴリーは今の所属です。</p>';
+    StaffTrend.ORDER.forEach(function (k) {
+      var m = StaffTrend.METRICS[k], g = data[k].groups, dg = 2, good = k === 'fat' ? -1 : 1;   // 体脂肪率は下がると緑
+      out.push({ key: k, html: '<section class="trend-sec" id="trend-' + k + '"><h3 class="trend-h trend-mh">' + esc(m[0]) + '</h3>' +
+        '<div class="trend-sub">平均（測定日ごと）</div>' + StaffTrend.chartSvg(heads, g, m[1], print) +
+        StaffTrend.tableHtml(heads, g, function (c) { return c.avg === null ? '-' : '<b>' + c.avg.toFixed(1) + '</b>' + n(c); }) +
+        '<div class="trend-sub">前回の測定日からの変化（両方を測った同じ人だけ）</div>' +
+        StaffTrend.tableHtml(heads, g, function (c) { return c.diff === null ? '-' : '<b class="' + (c.diff * good > 0 ? 'up' : c.diff * good < 0 ? 'down' : '') + '">' + StaffTrend.sign(c.diff, dg) + '</b><span class="tn">' + c.dn + '人</span>'; }) +
+        '</section>' });
+    });
+    out.push({ key: 'ratio', html: '<section class="trend-sec" id="trend-ratio"><h3 class="trend-h trend-mh">FFMI 21をこえた人・22以上の人の割合</h3>' +
+      StaffTrend.tableHtml(heads, data.ffmi.groups, function (c) { return c.fn ? '<b>' + StaffTrend.pct(c.over21, c.fn) + '</b><span class="tn">22以上 ' + StaffTrend.pct(c.over22, c.fn) + '</span>' : '-'; }) +
+      '<p class="muted small">測定日＝在籍中の選手のうち' + StaffTrend.MIN_DAY + '人以上がInBodyを測った日。平均・割合は、その日に測った人だけで出しています（n＝人数）。前回からの変化は、1つ前の測定日と両方を測った人だけの平均の差です（体脂肪率は%の差）。在籍中の選手だけ・カテゴリーは今の所属です。</p></section>' });
+    return out;
   },
 
   render: function () {
@@ -591,20 +610,30 @@ var StaffTrend = {
     var body = T.bodyHtml(false);   // 先に作る（年度の選択肢を知るため）
     if (T.kind === 'inbody') {
       var d = T.last.data;
-      html += '<select class="sel" data-tr="metric" aria-label="項目">' + Object.keys(T.METRICS).map(function (k) { return '<option value="' + k + '"' + (T.metric === k ? ' selected' : '') + '>' + T.METRICS[k][0] + '</option>'; }).join('') + '</select>' +
-        (d.fys.length > 1 ? '<select class="sel" data-tr="fy" aria-label="年度">' + d.fys.map(function (y) { return '<option value="' + y + '"' + (y === d.fy ? ' selected' : '') + '>' + y + '年度</option>'; }).join('') + '</select>' : '');
+      html += (d.fys.length > 1 ? '<select class="sel" data-tr="fy" aria-label="年度">' + d.fys.map(function (y) { return '<option value="' + y + '"' + (y === d.fy ? ' selected' : '') + '>' + y + '年度</option>'; }).join('') + '</select>' : '');
     } else {
       var w = T.last.data;
       html += '<button class="btn ghost" data-tr="page" data-v="1"' + (w.hasOlder ? '' : ' disabled') + '>‹ 前の12週</button><b class="trend-range">' + esc(T.last.sub.split('・')[1]) + '</b>' +
         '<button class="btn ghost" data-tr="page" data-v="-1"' + (w.hasNewer ? '' : ' disabled') + '>次の12週 ›</button>';
+    }
+    if (T.kind === 'inbody' && T.last.data.days.length) {   // v112：項目へ飛ぶボタン（4つとも下に並んでいる）
+      html += '<span class="trend-jump"><span class="muted small">項目へ：</span>' + T.ORDER.map(function (k) { return '<button class="chip" data-tr="jump" data-v="' + k + '">' + esc(T.METRICS[k][0].replace('（InBody）', '')) + '</button>'; }).join('') +
+        '<button class="chip" data-tr="jump" data-v="ratio">FFMIの割合</button></span>';
     }
     html += '</div><div class="row"><button class="btn sub" data-tr="pdf">' + Icon('file', 18) + 'PDFで保存</button><button class="btn sub" data-tr="xlsx">' + Icon('sheet', 18) + 'Excelで保存</button></div></div>';
     app.innerHTML = Staff.frame(html + '<div class="card trend-body">' + body + '</div>');
   },
 
   pdf: function () {
-    var html = Export.head(StaffTrend.last.title, StaffTrend.last.sub) + '<div class="trend-print">' + StaffTrend.bodyHtml(true) + '</div>';
-    Export.print('チームの推移_' + (StaffTrend.kind === 'weight' ? '体重' : StaffTrend.METRICS[StaffTrend.metric][0]) + '_' + Export.today(), [html]);
+    if (StaffTrend.kind === 'weight') {
+      var html = Export.head(StaffTrend.last.title, StaffTrend.last.sub) + '<div class="trend-print">' + StaffTrend.bodyHtml(true) + '</div>';
+      return Export.print('チームの推移_体重_' + Export.today(), [html]);
+    }
+    // v112：体組成は A4縦2ページ（1枚目：体重・体脂肪率、2枚目：除脂肪体重・FFMI・FFMIの割合）
+    var parts = StaffTrend.inbodyParts(true), L = StaffTrend.last;
+    var page = function (list, no) { return Export.head(L.title + (parts.length > 1 ? '（' + no + '/2）' : ''), L.sub) + '<div class="trend-print trend-two">' + list.map(function (x) { return x.html; }).join('') + '</div>'; };
+    var pages = parts.length > 1 ? [page(parts.slice(0, 2), 1), page(parts.slice(2), 2)] : [page(parts, 1)];
+    Export.print('チームの推移_体組成_' + Export.today(), pages);
   },
   xlsx: function () {
     StaffTrend.bodyHtml(true);
@@ -616,18 +645,22 @@ var StaffTrend = {
       sheets.push({ name: '測った人数', rows: [['カテゴリー'].concat(heads)].concat(g.map(function (x) { return [x.label].concat(x.cells.map(function (c) { return c.n; })); })) });
       sheets.push({ name: '使った日', rows: [['週の始まり', '使った日（いちばん多くの人が測った日）', 'その日に測った人数']].concat(L.data.cols.map(function (c) { return [c.week, c.day || '記録なし', c.dayN]; })) });
     } else {
-      var hd = L.data.days, m = StaffTrend.METRICS[StaffTrend.metric][0];
-      sheets.push({ name: m + 'の平均', rows: [['カテゴリー', '人数'].concat(hd)].concat(g.map(function (x) { return [x.label, x.people.length].concat(x.cells.map(function (c) { return c.avg === null ? '' : c.avg; })); })) });
-      sheets.push({ name: '測った人数', rows: [['カテゴリー'].concat(hd)].concat(g.map(function (x) { return [x.label].concat(x.cells.map(function (c) { return c.n; })); })) });
-      sheets.push({ name: '前回からの変化', rows: [['カテゴリー（同じ人だけ）'].concat(hd)].concat(g.map(function (x) { return [x.label].concat(x.cells.map(function (c) { return c.diff === null ? '' : c.diff; })); })) });
-      sheets.push({ name: 'FFMI21・22の割合', rows: [['カテゴリー', '項目'].concat(hd)].concat([].concat.apply([], g.map(function (x) {
+      // v112：項目ごとに1枚（平均・測った人数・前回からの変化）と、FFMI21・22の割合
+      var hd = L.data.days, row = function (x, f) { return x.cells.map(function (c) { var v = f(c); return v === null || v === undefined ? '' : v; }); };
+      StaffTrend.ORDER.forEach(function (k) {
+        var gg = L.all[k].groups, name = StaffTrend.METRICS[k][0].replace('（InBody）', '');
+        sheets.push({ name: name, rows: [['平均（その日に測った人だけ）', '人数'].concat(hd)].concat(gg.map(function (x) { return [x.label, x.people.length].concat(row(x, function (c) { return c.avg; })); }))
+          .concat([[], ['測った人数', ''].concat(hd)]).concat(gg.map(function (x) { return [x.label, ''].concat(row(x, function (c) { return c.n; })); }))
+          .concat([[], ['前回からの変化（同じ人だけ）', ''].concat(hd)]).concat(gg.map(function (x) { return [x.label, ''].concat(row(x, function (c) { return c.diff; })); })) });
+      });
+      sheets.push({ name: 'FFMI21・22の割合', rows: [['カテゴリー', '項目'].concat(hd)].concat([].concat.apply([], L.all.ffmi.groups.map(function (x) {
         return [[x.label, 'FFMI21をこえた人（%）'].concat(x.cells.map(function (c) { return c.fn ? Math.round(c.over21 / c.fn * 100) : ''; })),
                 [x.label, 'FFMI22以上の人（%）'].concat(x.cells.map(function (c) { return c.fn ? Math.round(c.over22 / c.fn * 100) : ''; })),
                 [x.label, 'FFMIを測った人数'].concat(x.cells.map(function (c) { return c.fn; }))];
       }))) });
     }
     sheets.unshift({ name: '説明', rows: [[L.title], [plain(L.sub)], ['作成日', Export.today()]] });
-    Export.excel('team_trend_' + (StaffTrend.kind === 'weight' ? 'weight' : StaffTrend.metric) + '_' + Export.today() + '.xlsx', sheets);
+    Export.excel('team_trend_' + (StaffTrend.kind === 'weight' ? 'weight' : 'inbody') + '_' + Export.today() + '.xlsx', sheets);
   }
 };
 app.addEventListener('click', function (e) {
@@ -639,13 +672,17 @@ app.addEventListener('click', function (e) {
   else if (k === 'page') StaffTrend.page = Math.max(0, StaffTrend.page + Number(v));
   else if (k === 'pdf') return StaffTrend.pdf();
   else if (k === 'xlsx') return StaffTrend.xlsx();
+  else if (k === 'jump') {   // v112：その項目までスクロール（上の帯の下に来るように）
+    var el = document.getElementById('trend-' + v), band = document.querySelector('.coach-band');
+    if (el) window.scrollTo({ top: el.getBoundingClientRect().top + window.pageYOffset - (band ? band.offsetHeight : 0) - 12, behavior: 'smooth' });
+    return;
+  }
   else return;
   StaffTrend.render();
 });
 app.addEventListener('change', function (e) {
   var t = e.target;
   if (S.view !== 'staff' || Staff.tab !== 'trend' || !t.dataset.tr) return;
-  if (t.dataset.tr === 'metric') StaffTrend.metric = t.value;
   if (t.dataset.tr === 'fy') StaffTrend.fy = Number(t.value);
   StaffTrend.render();
 });
