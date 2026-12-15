@@ -1987,3 +1987,36 @@ body[data-view="login"]:not(.is-staff) .login .input-pill:focus { outline: 2px s
 .quick-add { margin: 6px 0 10px; }
 .quick-add-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .quick-add-btns .btn { min-height: 40px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ===== v111：データ分析「チームの推移」・ランキングの対象の切り替え ===== */
+.trend-card .tabs { margin-top: 8px; }
+.trend-ctl { align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.trend-range { font-size: .9rem; }
+.trend-h { font-size: .95rem; margin: 18px 0 6px; }
+.trend-h:first-child { margin-top: 4px; }
+.trend-svg { width: 100%; height: auto; display: block; max-width: 760px; }
+.trend-svg .tg-grid { stroke: var(--line, #ECEAF0); stroke-width: 1; }
+.trend-svg .tg-y { font-size: 11px; fill: var(--color-neutral-700, #6B6772); text-anchor: end; }
+.trend-svg .tg-x { font-size: 11px; fill: var(--color-neutral-700, #6B6772); text-anchor: middle; }
+.trend-svg .tg-unit { font-size: 11px; fill: var(--color-neutral-700, #6B6772); }
+.trend-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 6px 0 10px; font-size: .85rem; }
+.trend-legend i, .tl-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
+.trend-tbl th, .trend-tbl td { white-space: nowrap; text-align: right; padding: 6px 8px; font-variant-numeric: tabular-nums; }
+.trend-tbl tr > th:first-child { text-align: left; position: sticky; left: 0; background: var(--color-paper); z-index: 1; }
+.trend-tbl th .tn, .trend-tbl td .tn { display: block; font-size: .72rem; font-weight: 400; color: var(--color-neutral-700, #6B6772); }
+.trend-tbl tr.trend-all td, .trend-tbl tr.trend-all th { font-weight: 700; background: var(--color-surface); }
+.trend-tbl b.up { color: #2E7D4F; } .trend-tbl b.down { color: #A23B5E; }
+.rank-mode { margin: 8px 0 2px; }
+#printArea .trend-print .trend-svg { max-width: 100%; }
+#printArea .trend-print .trend-tbl { font-size: 9.5px; }
+#printArea .trend-print .trend-tbl th, #printArea .trend-print .trend-tbl td { padding: 3px 4px; }
+#printArea .trend-print .trend-h { font-size: 11px; margin: 8px 0 3px; }
+#printArea .trend-print .trend-legend { font-size: 10px; margin: 2px 0 4px; }
+#printArea .trend-print .table-scroll { overflow: visible; }
+#printArea .trend-print .muted.small { font-size: 8.5px; }
+#printArea .trend-print .trend-tbl th .tn, #printArea .trend-print .trend-tbl td .tn { display: inline; margin-left: 4px; font-size: 8px; }
+#printArea .trend-print .trend-svg { max-width: 80%; margin: 0 auto; }
+#printArea .trend-print .trend-tbl th .tn { display: block; margin-left: 0; }   /* 見出しは2行（体重の12週が横に入るように） */
+#printArea .trend-print .trend-tbl { width: 100%; table-layout: auto; }
+#printArea .trend-print .trend-tbl th, #printArea .trend-print .trend-tbl td { padding: 3px 2px; font-size: 8.5px; }
+@media (max-width: 599px) { .trend-svg .tg-y, .trend-svg .tg-x, .trend-svg .tg-unit { font-size: 12px; } }

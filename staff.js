@@ -27,7 +27,7 @@ var Staff = {
   //   ダッシュボード＝tab 'overview'、選手管理＝'list'、データ分析＝'inbody'・'weight'、管理・設定＝'manage'（Staff.page も 'manage'。新しいページは作らない）
   NAV: [['overview', 'ダッシュボード', 'house'], ['list', '選手管理', 'person'], ['data', 'データ分析', 'sheet'], ['manage', '管理・設定', 'book']],
   /** 今のカテゴリー（個人ページなどでは、開く前のタブ） */
-  navKey: function () { return Staff.tab === 'inbody' || Staff.tab === 'weight' || Staff.tab === 'pulse' || Staff.tab === 'phys' ? 'data' : Staff.tab; },   // v93：フィジカル測定も   // v88：パルスもデータ分析
+  navKey: function () { return Staff.tab === 'inbody' || Staff.tab === 'weight' || Staff.tab === 'trend' || Staff.tab === 'pulse' || Staff.tab === 'phys' ? 'data' : Staff.tab; },   // v93：フィジカル測定も   // v88：パルスもデータ分析
   navHtml: function (cls) {
     var on = Staff.navKey();
     return '<nav class="staff-nav ' + cls + '" aria-label="スタッフ画面の切り替え">' + Staff.NAV.map(function (n) {
@@ -44,7 +44,7 @@ var Staff = {
   go: function (key) {
     if (S.view !== 'staff') return;
     Body.closeHistory();
-    Staff.tab = key === 'data' ? (['weight', 'pulse', 'phys'].indexOf(Staff.lastData) >= 0 ? Staff.lastData : 'inbody') : key;   // v88：パルスも覚える
+    Staff.tab = key === 'data' ? (['weight', 'trend', 'pulse', 'phys'].indexOf(Staff.lastData) >= 0 ? Staff.lastData : 'inbody') : key;   // v88：パルスも覚える
     Staff.render();
     window.scrollTo(0, 0);
   },
@@ -52,7 +52,7 @@ var Staff = {
   frame: function (inner) {
     var key = Staff.navKey(), title = { overview: 'ダッシュボード', list: '選手管理', data: 'データ分析', manage: '管理・設定' }[key] || 'スタッフ画面';
     // データ分析の中だけ、InBody／体重の切り替え（今までのタブと同じ data-staff="tab"）
-    var sub = key === 'data' ? '<div class="tabs">' + [['inbody', 'InBody'], ['weight', '体重'], ['pulse', 'パルス'], ['phys', 'フィジカル']].map(function (t) {
+    var sub = key === 'data' ? '<div class="tabs">' + [['inbody', 'InBody'], ['weight', '体重'], ['trend', 'チームの推移'], ['pulse', 'パルス'], ['phys', 'フィジカル']].map(function (t) {
       return '<button class="tab' + (Staff.tab === t[0] ? ' on' : '') + '" data-staff="tab" data-v="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' : '';
     return Staff.sideHtml() + '<div class="group"><div class="topbar"><h1>' + title + '</h1><button class="btn ghost staff-logout" data-act="logout">ログアウト</button></div>' +
       '<p class="muted small">' + esc(Staff.name) + 'さん　<span class="ver">' + esc(APP_VERSION) + '</span></p>' + sub + '</div>' + inner;
@@ -414,6 +414,7 @@ var Staff = {
       if (typeof Phys === 'undefined') { app.innerHTML = Staff.frame(msgHtml('error', 'フィジカル測定の画面のファイル（physical.js）が読み込めていません。GitHub に入れたか確かめてください。')); return; }
       return Phys.renderStaff();
     }
+    if (Staff.tab === 'trend') { Staff.lastData = 'trend'; return StaffTrend.render(); }   // v111：チームの推移（staff_body.js）
     Staff.lastData = Staff.tab;   // v60：データ分析で最後に見たほう
     return StaffBody.render(Staff.tab === 'weight' ? 'weight' : 'inbody');
   },

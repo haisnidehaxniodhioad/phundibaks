@@ -85,8 +85,8 @@ var Export = {
       if (sec.offsetHeight > 1030) sec.classList.add('tight');   // v80：まだ入らないときは、もう一段小さく
       // v99：それでも入らないとき（体重レポートで週がとても多いときなど）は、ページ全体を縮めて必ず1枚に収める。
       //   プリンター（Microsoft Print to PDF など）によって使える高さが少し小さいので、1000px を目安にする
-      var h = sec.offsetHeight;   // レポートのページだけ（ランキングなどの長い表は、これまでどおり次のページへ続ける）
-      if (h > 1000 && sec.querySelector('.report-card')) sec.style.zoom = String(Math.floor(1000 / h * 1000) / 1000);
+      var h = sec.offsetHeight;   // レポートのページだけ（v111：チームの推移も）（ランキングなどの長い表は、これまでどおり次のページへ続ける）
+      if (h > 1000 && sec.querySelector('.report-card, .trend-print')) sec.style.zoom = String(Math.floor(1000 / h * 1000) / 1000);
     });
     if (opt.poster) Export.fitPoster(area);   // v98：名前が列からはみ出さないように、実際の幅を測って文字を小さくする
     area.style.cssText = '';
@@ -272,16 +272,17 @@ var Export = {
   //   全員（在籍中・テスト用を除く）を1つのランキングに。いちばん新しいInBody（データ分析で測定日を選んでいれば、その日以前）を使う
   //   人数に合わせて列の数と行の高さを決め、A3の1枚に収める。食堂用で入りきらないときは、除脂肪体重と前回比の列を省く
   posterRows: function () {
-    var date = StaffBody.rankDate, has = function (r) { return Body.num(r.ffmi) !== null && (!date || r.date <= date); };
+    // v111：測定日を選んでいるときは、ランキングの画面と同じ対象（その日に測った人だけ／その日以前の各自の最新）。前回比は、その記録の1つ前の測定と比べる
+    var date = StaffBody.rankDate, has = function (r) { return Body.num(r.ffmi) !== null; };
     var rows = Export.real(Staff.body.athletes.filter(function (a) { return a.active; })).map(function (a) {
-      var list = (a.inbody || []).filter(has), r = list[list.length - 1], p = list[list.length - 2];
+      var list = (a.inbody || []).filter(has), r = StaffBody.rankRec(list, date), before = r ? list.filter(function (x) { return x.date < r.date; }) : [], p = before[before.length - 1];
       return r ? { name: a.name, ffmi: Body.num(r.ffmi), lbm: Body.num(r.lbm), date: r.date, diff: p ? Body.num(r.ffmi) - Body.num(p.ffmi) : null } : null;
     }).filter(Boolean).sort(function (x, y) { return y.ffmi - x.ffmi || String(x.name).localeCompare(String(y.name), 'ja'); });
     rows.forEach(function (r, i) { r.rank = i > 0 && rows[i - 1].ffmi === r.ffmi ? rows[i - 1].rank : i + 1; });   // 同じ値は同じ順位
     return rows;
   },
   ffmiPoster: function (kind) {
-    var rows = Export.posterRows();
+    var rows = Export.posterRows(), date = StaffBody.rankDate;   // v111：見出しの測定日
     if (!rows.length) { alert('FFMIの記録がある選手がいません。'); return; }
     var dining = kind === 'dining', top = Body.chart.ffmi, avg = Body.FFMI_AVG, f0 = Body.f0;
     var listW = dining ? 1120 : 1490, H = 900;   // ランキングの場所の幅と高さ（px）。v98：食堂用は説明の幅を 340px にして表を広く
@@ -319,7 +320,7 @@ var Export = {
     };
     var parts = []; for (var i = 0; i < rows.length; i += per) parts.push(rows.slice(i, i + per));
     var nTop = rows.filter(function (r) { return r.ffmi >= top; }).length;
-    var head = '<div class="pst-head"><div class="pst-title">FFMI ランキング</div><div class="pst-sub">' + esc(Body.dLong(latest)) + 'までの測定（各選手のいちばん新しい記録）・' + rows.length + '人　' +
+    var head = '<div class="pst-head"><div class="pst-title">FFMI ランキング</div><div class="pst-sub">' + (date && StaffBody.rankMode === 'day' ? esc(Body.dLong(date)) + 'の測定・' : esc(Body.dLong(latest)) + 'までの測定（各選手のいちばん新しい記録）・') + rows.length + '人　' +
       '<b>★ FFMI' + f0(top) + '以上：' + nTop + '人</b></div>' +
       '<img class="pst-logo" src="assets/logo/logo-purple.svg?v=' + LOGO_VER + '" alt="" onerror="logoErr(this)"></div>';   // v98：ロゴは見出しの右（表に重ならない）
     var explain = !dining ? '' : '<div class="pst-explain">' +

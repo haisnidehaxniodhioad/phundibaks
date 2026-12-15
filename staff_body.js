@@ -12,6 +12,19 @@
 var StaffBody = {
   kind: 'inbody', parsed: null, fileName: '', importDate: '', result: '', openImport: false,
   metric: 'ffmi', rankDate: '', weightDate: '', weightSort: 'roster',
+  rankMode: 'day',   // v111：測定日を選んだとき 'day'＝その日に測った人だけ（最初）／'latest'＝その日以前の各自の最新
+
+  /** v111：ランキングに使う1人の記録（list は日付の古い順）。date が無ければ最新、date があれば rankMode で決める */
+  rankRec: function (list, date) {
+    if (date && StaffBody.rankMode === 'day') return list.filter(function (r) { return r.date === date; }).pop() || null;
+    var l = list.filter(function (r) { return !date || r.date <= date; });
+    return l[l.length - 1] || null;
+  },
+  /** v111：ランキングの対象の説明（「2026-11-28に測った人」など） */
+  rankWhat: function (date) {
+    if (!date) return '最新の記録';
+    return StaffBody.rankMode === 'day' ? date + 'に測った人' : date + '以前の最新の記録';
+  },
 
   render: function (kind) {
     StaffBody.kind = kind;
@@ -122,20 +135,23 @@ var StaffBody = {
     var metric = StaffBody.metric, date = StaffBody.rankDate, f = Staff.filter, people = StaffBody.people();
     var dates = uniq([].concat.apply([], Staff.body.athletes.map(function (a) { return a.inbody.map(function (r) { return r.date; }); }))).sort().reverse();
     var rows = people.map(function (a) {
-      var list = a.inbody.filter(function (r) { return r[metric] !== '' && (!date || r.date <= date); });
-      var r = list[list.length - 1];
+      var r = StaffBody.rankRec(a.inbody.filter(function (r) { return r[metric] !== ''; }), date);   // v111
       return r ? { id: a.id, name: a.name, grade: a.grade, value: r[metric], date: r.date } : null;
     }).filter(Boolean).sort(function (x, y) { return y.value - x.value; });
     var labels = { weight: '体重（InBody）', fat: '体脂肪率', lbm: '除脂肪体重', ffmi: 'FFMI' };   // 体重→体脂肪率→除脂肪体重→FFMIの順
     StaffBody.rankRows = rows.map(function (r, i) { return { rank: i > 0 && rows[i - 1].value === r.value ? '' : i + 1, id: r.id, name: r.name, grade: r.grade, value: r.value, date: r.date }; });
     StaffBody.rankTitle = labels[metric];
-    StaffBody.rankSub = (f.grade || '全学年') + '・' + (date ? date + '以前の最新の記録' : '最新の記録') + '・' + rows.length + '人';
+    StaffBody.rankSub = (f.grade || '全学年') + '・' + StaffBody.rankWhat(date) + '・' + rows.length + '人';
 
     var html = '<div class="card"><h2>InBodyのランキング</h2><div class="row">' +
       '<select class="sel" data-sb="metric">' + Object.keys(labels).map(function (k) { return '<option value="' + k + '"' + (metric === k ? ' selected' : '') + '>' + labels[k] + '</option>'; }).join('') + '</select>' +
       '<select class="sel" data-sb="rankDate"><option value="">最新の記録</option>' + dates.map(function (d) { return '<option' + (d === date ? ' selected' : '') + '>' + d + '</option>'; }).join('') + '</select>' +
       Staff.select('grade', '学年', uniq(Staff.body.athletes.map(function (a) { return a.grade; }))) + '</div>' +
-      '<p class="muted small">測定日を選ぶと、その日以前のいちばん新しい記録で並べます。選手名を押すと個別のレポートを表示します。</p>' +
+      // v111：測定日を選んだときは「この日に測った人だけ／全員の最新」を切り替える（掲示物・PDF・Excel も同じ）
+      (date ? '<div class="tabs rank-mode" role="radiogroup" aria-label="ランキングの対象">' + [['day', 'この日に測った人だけ'], ['latest', '全員の最新（この日まで）']].map(function (m) {
+        return '<button class="tab' + (StaffBody.rankMode === m[0] ? ' on' : '') + '" data-sb="rankMode" data-v="' + m[0] + '" role="radio" aria-checked="' + (StaffBody.rankMode === m[0]) + '">' + m[1] + '</button>'; }).join('') + '</div>' : '') +
+      '<p class="muted small">' + (date ? (StaffBody.rankMode === 'day' ? date + 'に測った人だけで並べます（測っていない人は入りません）。' : date + '以前の、各選手のいちばん新しい記録で並べます。') : '各選手のいちばん新しい記録で並べます。測定日を選ぶと、その日に測った人だけのランキングにできます。') +
+      '掲示物・PDF・Excel も同じ対象で作ります。選手名を押すと個別のレポートを表示します。</p>' +
       '<div class="row"><button class="btn sub" data-sb="xRankPdf">' + Icon('file', 18) + 'ランキングをPDF</button><button class="btn sub" data-sb="xRankXlsx">' + Icon('sheet', 18) + 'ランキングをExcel</button></div>' +
       // v83：FFMIランキングの掲示物（A3横・全員）。学年・項目の選択に関係なく、全員のFFMI（測定日の選択は使う）
       '<div class="row"><button class="btn sub" data-sb="xPosterWeight">' + Icon('file', 18) + 'FFMIランキング掲示（A3・ウェイトルーム用）</button><button class="btn sub" data-sb="xPosterDining">' + Icon('file', 18) + 'FFMIランキング掲示（A3・食堂用・説明つき）</button></div>' +
@@ -369,6 +385,7 @@ app.addEventListener('click', function (e) {
   var people = Staff.body ? StaffBody.people() : [], label = Staff.filter.grade || '全学年';
   switch (t.dataset.sb) {
     case 'doImport': StaffBody.doImport(); break;
+    case 'rankMode': StaffBody.rankMode = t.dataset.v === 'latest' ? 'latest' : 'day'; StaffBody.render(StaffBody.kind); break;   // v111
     case 'xRankPdf': Export.rankingPdf(StaffBody.rankTitle, StaffBody.rankSub, StaffBody.rankRows); break;
     case 'xRankXlsx': Export.rankingExcel(StaffBody.rankTitle, StaffBody.rankRows); break;
     case 'xPosterWeight': Export.ffmiPoster('weight'); break;   // v83
@@ -393,4 +410,242 @@ app.addEventListener('change', function (e) {
   if (t.dataset.sb === 'compNames') StaffBody.compNames = t.checked;   // v74：体組成の比較の名前
   if (t.dataset.sb === 'comp') StaffBody.compF[t.dataset.k] = t.value;   // v75：体組成の比較の絞り込み
   StaffBody.render(StaffBody.kind);
+});
+
+/**
+ * ============================================================================
+ * v111：データ分析の「チームの推移」（keke さんの決定。計画_チームの推移レポート）
+ * ============================================================================
+ *   ・まとめ方：チーム全体／学年別／チーム別／ポジション別（今の所属。在籍中の選手だけ・テスト用は入れない）
+ *   ・体組成（InBody）：測定日ごと（その年度）。平均に入れるのは「その日に測った人だけ」。各点に人数
+ *       測定日＝在籍中の選手の中で MIN_DAY 人以上が測った日（1人だけ測った日などは点にしない）
+ *       あわせて「FFMI21をこえた人・22以上の人の割合」と「前回の測定日からの変化（両方の日に測った同じ人だけ）」
+ *   ・体重：週ごと（直近12週。‹ › で前の12週）。その週で「いちばん多くの人が測った日」の値だけを使う（同じ人数ならあとの日）
+ *       ※ この決まりはこの画面だけ。選手1人ずつの体重レポート（週平均）は今のまま
+ *   ・画面は1つのグラフに線を重ねる（カテゴリーごと＋全体）＋数字の表。PDF（A4）・Excel は画面で選んだ内容
+ *   ・データは今ある staffBody（Staff.body）から画面で計算する（Apps Script は変えない）
+ *   ★ 測定日とみなす人数は MIN_DAY、体重の週の数は WEEKS、ポジションの分け方は POS を書きかえる
+ */
+var StaffTrend = {
+  kind: 'inbody',      // 'inbody' / 'weight'
+  group: 'all',        // 'all' / 'grade' / 'team' / 'position'
+  metric: 'ffmi',      // 体組成で見る項目
+  fy: 0,               // 体組成の年度（0＝今の年度）
+  page: 0,             // 体重：0＝直近12週、1＝その前の12週 …
+  MIN_DAY: 3,
+  WEEKS: 12,
+  POS: [['投手', ['投手']], ['捕手', ['捕手']], ['内野手', ['一塁手', '二塁手', '三塁手', '遊撃手']], ['外野手', ['外野手']]],
+  METRICS: { ffmi: ['FFMI', ''], lbm: ['除脂肪体重', 'kg'], fat: ['体脂肪率', '%'], weight: ['体重（InBody）', 'kg'] },
+  GROUPS: [['all', 'チーム全体'], ['grade', '学年別'], ['team', 'チーム別'], ['position', 'ポジション別']],
+  OTHER_COLORS: ['#4B2789', '#2F6FD6', '#D93F3F', '#2E9E55', '#E8A800', '#0E8A8A', '#B4527A', '#7A6A2E'],
+
+  people: function () { return Staff.body.athletes.filter(function (a) { return a.active && !StaffQA.isTest(a); }); },
+  /** 選手のカテゴリー名 */
+  groupOf: function (a) {
+    var g = StaffTrend.group;
+    if (g === 'grade') return a.grade || '学年なし';
+    if (g === 'team') return a.team ? a.team + 'チーム' : 'チームなし';
+    if (g === 'position') { var hit = StaffTrend.POS.filter(function (p) { return p[1].indexOf(a.position) >= 0; })[0]; return hit ? hit[0] : 'その他'; }
+    return '';
+  },
+  /** カテゴリーの一覧（並び順）と色。全体は先頭 */
+  groupsOf: function (people) {
+    var g = StaffTrend.group, out = [{ key: '全体', label: 'チーム全体', color: 'var(--color-text, #24212A)', all: true, people: people }];   // 全体は文字の色（夜の色でも見える）
+    if (g === 'all') return out;
+    var by = {};
+    people.forEach(function (a) { var k = StaffTrend.groupOf(a); (by[k] = by[k] || []).push(a); });
+    var keys = Object.keys(by);
+    if (g === 'grade') keys = window.StaffList ? StaffList.gradeOrder(keys) : keys.sort().reverse();
+    else if (g === 'position') keys.sort(function (x, y) { var o = function (k) { var i = StaffTrend.POS.map(function (p) { return p[0]; }).indexOf(k); return i < 0 ? 9 : i; }; return o(x) - o(y); });
+    else keys.sort(function (x, y) { return (x === 'チームなし') - (y === 'チームなし') || x.localeCompare(y, 'ja'); });
+    keys.forEach(function (k, i) {
+      var color = g === 'grade' ? StaffBody.gradeColor(by[k][0]).c : StaffTrend.OTHER_COLORS[i % StaffTrend.OTHER_COLORS.length];
+      out.push({ key: k, label: k, color: color, people: by[k] });
+    });
+    return out;
+  },
+  r1: function (v) { return v === null || v === undefined ? null : Math.round(v * 10) / 10; },
+
+  // ---------------- 体組成（測定日ごと） ----------------
+  /** 測定日の一覧（MIN_DAY 人以上が測った日。古い順） */
+  inbodyDays: function (people) {
+    var cnt = {};
+    people.forEach(function (a) { var seen = {}; a.inbody.forEach(function (r) { if (!seen[r.date]) { seen[r.date] = 1; cnt[r.date] = (cnt[r.date] || 0) + 1; } }); });
+    return Object.keys(cnt).filter(function (d) { return cnt[d] >= StaffTrend.MIN_DAY; }).sort();
+  },
+  fyOf: function (d) { var y = Number(d.slice(0, 4)), m = Number(d.slice(5, 7)); return m >= 4 ? y : y - 1; },
+  recOn: function (a, d) { return a.inbody.filter(function (r) { return r.date === d; }).pop() || null; },
+  inbodyData: function () {
+    var people = StaffTrend.people(), allDays = StaffTrend.inbodyDays(people);
+    var fys = uniq(allDays.map(StaffTrend.fyOf)).sort().reverse(), fy = StaffTrend.fy || fys[0] || StaffBody.fiscalYear();
+    var days = allDays.filter(function (d) { return StaffTrend.fyOf(d) === fy; });
+    var m = StaffTrend.metric, groups = StaffTrend.groupsOf(people);
+    groups.forEach(function (g) {
+      g.cells = days.map(function (d) {
+        var prev = allDays[allDays.indexOf(d) - 1] || '';
+        var vals = [], ffmis = [], diffs = [];
+        g.people.forEach(function (a) {
+          var r = StaffTrend.recOn(a, d); if (!r) return;
+          var v = Body.num(r[m]); if (v !== null) vals.push(v);
+          var f = Body.num(r.ffmi); if (f !== null) ffmis.push(f);
+          var p = prev ? StaffTrend.recOn(a, prev) : null, pv = p ? Body.num(p[m]) : null;
+          if (v !== null && pv !== null) diffs.push(v - pv);
+        });
+        return { date: d, prev: prev, avg: StaffTrend.r1(Body.avg(vals)), n: vals.length, fn: ffmis.length,
+          over21: ffmis.filter(function (f) { return Body.ffmiOk(f); }).length, over22: ffmis.filter(function (f) { return Math.round(f * 10) / 10 >= 22; }).length,
+          diff: diffs.length ? Math.round(Body.avg(diffs) * 100) / 100 : null, dn: diffs.length };
+      });
+    });
+    return { days: days, fy: fy, fys: fys, groups: groups };
+  },
+
+  // ---------------- 体重（週ごと・その週でいちばん多くの人が測った日） ----------------
+  weightData: function () {
+    var people = StaffTrend.people(), W = StaffTrend.WEEKS;
+    var endWeek = Body.addDays(Body.weekOf(Body.today()), -7 * W * StaffTrend.page);
+    var weeks = []; for (var i = W - 1; i >= 0; i--) weeks.push(Body.addDays(endWeek, -7 * i));
+    var hasOlder = people.some(function (a) { return a.weight.some(function (r) { return r.date < weeks[0]; }); });
+    var cols = weeks.map(function (w) {
+      var end = Body.addDays(w, 6), cnt = {};
+      people.forEach(function (a) { var seen = {}; a.weight.forEach(function (r) { if (r.date >= w && r.date <= end && Body.num(r.weight) !== null && !seen[r.date]) { seen[r.date] = 1; cnt[r.date] = (cnt[r.date] || 0) + 1; } }); });
+      var day = Object.keys(cnt).sort(function (x, y) { return cnt[y] - cnt[x] || (x < y ? 1 : -1); })[0] || '';   // 同じ人数ならあとの日
+      return { week: w, end: end, day: day, dayN: day ? cnt[day] : 0 };
+    });
+    var groups = StaffTrend.groupsOf(people);
+    groups.forEach(function (g) {
+      g.cells = cols.map(function (c) {
+        var vals = c.day ? g.people.map(function (a) { var r = a.weight.filter(function (x) { return x.date === c.day; }).pop(); return r ? Body.num(r.weight) : null; }).filter(function (v) { return v !== null; }) : [];
+        return { date: c.day, avg: StaffTrend.r1(Body.avg(vals)), n: vals.length };
+      });
+    });
+    return { cols: cols, groups: groups, hasOlder: hasOlder, hasNewer: StaffTrend.page > 0 };
+  },
+
+  // ---------------- グラフ（線を重ねる。SVG） ----------------
+  chartSvg: function (labels, groups, unit, print) {
+    var narrow = !print && (window.innerWidth || 800) < 600;   // スマホは横を詰めて、文字が小さくなりすぎないように
+    var W = narrow ? 400 : 680, H = narrow ? 260 : 300, L = narrow ? 40 : 52, R = 12, T = 18, B = 34;
+    var vals = [].concat.apply([], groups.map(function (g) { return g.cells.map(function (c) { return c.avg; }); })).filter(function (v) { return v !== null; });
+    if (!vals.length) return '<p class="muted">この期間の記録がありません。</p>';
+    var lo = Math.min.apply(null, vals), hi = Math.max.apply(null, vals), pad = Math.max(0.5, (hi - lo) * 0.15);
+    lo = Math.floor((lo - pad) * 2) / 2; hi = Math.ceil((hi + pad) * 2) / 2;
+    var n = labels.length, x = function (i) { return n === 1 ? (L + W - R) / 2 : L + (W - L - R) * i / (n - 1); }, y = function (v) { return T + (H - T - B) * (1 - (v - lo) / (hi - lo)); };
+    var step = (hi - lo) / 4, svg = '<svg class="trend-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="推移のグラフ">';
+    for (var k = 0; k <= 4; k++) { var v = lo + step * k; svg += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" class="tg-grid"/><text x="' + (L - 6) + '" y="' + (y(v) + 4) + '" class="tg-y">' + v.toFixed(1) + '</text>'; }
+    var every = Math.ceil(n / (narrow ? 5 : 8));
+    labels.forEach(function (lb, i) { if (i % every === 0 || i === n - 1) svg += '<text x="' + x(i) + '" y="' + (H - B + 18) + '" class="tg-x">' + esc(lb) + '</text>'; });
+    groups.slice().reverse().forEach(function (g) {   // 全体はいちばん上に描く
+      var pts = g.cells.map(function (c, i) { return c.avg === null ? null : [x(i), y(c.avg)]; });
+      var d = '', on = false;
+      pts.forEach(function (p) { if (!p) return; d += (on ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); on = true; });   // 記録の無い点はとばしてつなぐ
+      svg += '<path d="' + d + '" fill="none" style="stroke:' + g.color + '" stroke-width="' + (g.all ? 3.2 : 2.2) + '"' + (g.all ? '' : ' stroke-opacity="0.9"') + '/>';
+      pts.forEach(function (p) { if (p) svg += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + (g.all ? 4 : 3.2) + '" style="fill:' + g.color + '"/>'; });
+    });
+    svg += '<text x="' + L + '" y="12" class="tg-unit">' + esc(unit || '') + '</text></svg>';
+    var legend = '<div class="trend-legend">' + groups.map(function (g) { return '<span><i style="background:' + g.color + '"></i>' + esc(g.label) + '（' + g.people.length + '人）</span>'; }).join('') + '</div>';
+    return svg + legend;
+  },
+  /** 表：行＝カテゴリー、列＝測定日／週。cell(c) が中身の HTML を返す */
+  tableHtml: function (heads, groups, cell) {
+    return '<div class="table-scroll"><table class="tbl trend-tbl"><tr><th></th>' + heads.map(function (h) { return '<th>' + h + '</th>'; }).join('') + '</tr>' +
+      groups.map(function (g) { return '<tr' + (g.all ? ' class="trend-all"' : '') + '><th><i class="tl-dot" style="background:' + g.color + '"></i>' + esc(g.label) + '</th>' + g.cells.map(function (c) { return '<td>' + cell(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></div>';
+  },
+  sign: function (v, d) { return v === null ? '-' : (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(d === undefined ? 1 : d); },
+  pct: function (a, b) { return b ? Math.round(a / b * 100) + '%' : '-'; },
+
+  /** 画面とPDFの中身（print＝PDF用） */
+  bodyHtml: function (print) {
+    var groupName = StaffTrend.GROUPS.filter(function (g) { return g[0] === StaffTrend.group; })[0][1];
+    var n = function (c) { return c.n ? '<span class="tn">n=' + c.n + '</span>' : ''; };
+    if (StaffTrend.kind === 'weight') {
+      var w = StaffTrend.weightData();
+      var heads = w.cols.map(function (c) { return Body.dShort(c.week) + '週' + (c.day ? '<span class="tn">' + Body.dShort(c.day) + '（' + c.dayN + '人）</span>' : '<span class="tn">記録なし</span>'); });
+      StaffTrend.last = { title: 'チームの推移（体重・週ごと）', sub: groupName + '・' + Body.dShort(w.cols[0].week) + '〜' + Body.dShort(w.cols[w.cols.length - 1].end) + '・各週でいちばん多くの人が測った日の値', data: w };
+      return '<h3 class="trend-h">体重の平均（週ごと）</h3>' + StaffTrend.chartSvg(w.cols.map(function (c) { return Body.dShort(c.week); }), w.groups, 'kg', print) +
+        StaffTrend.tableHtml(heads, w.groups, function (c) { return c.avg === null ? '-' : '<b>' + c.avg.toFixed(1) + '</b>' + n(c); }) +
+        '<p class="muted small">各週で、いちばん多くの人が体重を測った日（表の見出しの日付）の値だけで平均しています（同じ人数ならあとの日）。ほかの日の値は使いません。在籍中の選手だけ・カテゴリーは今の所属です。</p>';
+    }
+    var d = StaffTrend.inbodyData(), m = StaffTrend.METRICS[StaffTrend.metric];
+    StaffTrend.last = { title: 'チームの推移（InBody・' + m[0] + '）', sub: groupName + '・' + d.fy + '年度・' + d.days.length + '回の測定・その日に測った人だけの平均', data: d };
+    if (!d.days.length) return '<p class="muted">' + d.fy + '年度の測定日（' + StaffTrend.MIN_DAY + '人以上が測った日）がありません。</p>';
+    var heads = d.days.map(function (x) { return Body.dShort(x); });
+    return '<h3 class="trend-h">' + esc(m[0]) + 'の平均（測定日ごと）</h3>' + StaffTrend.chartSvg(heads, d.groups, m[1], print) +
+      StaffTrend.tableHtml(heads, d.groups, function (c) { return c.avg === null ? '-' : '<b>' + c.avg.toFixed(1) + '</b>' + n(c); }) +
+      '<h3 class="trend-h">前回の測定日からの変化（' + esc(m[0]) + '・両方を測った同じ人だけ）</h3>' +
+      StaffTrend.tableHtml(heads, d.groups, function (c) { return c.diff === null ? '-' : '<b class="' + (c.diff > 0 ? 'up' : c.diff < 0 ? 'down' : '') + '">' + StaffTrend.sign(c.diff, 2) + '</b><span class="tn">' + c.dn + '人</span>'; }) +
+      '<h3 class="trend-h">FFMI 21をこえた人・22以上の人の割合</h3>' +
+      StaffTrend.tableHtml(heads, d.groups, function (c) { return c.fn ? '<b>' + StaffTrend.pct(c.over21, c.fn) + '</b><span class="tn">22以上 ' + StaffTrend.pct(c.over22, c.fn) + '</span>' : '-'; }) +
+      '<p class="muted small">測定日＝在籍中の選手のうち' + StaffTrend.MIN_DAY + '人以上がInBodyを測った日。平均・割合は、その日に測った人だけで出しています（n＝人数）。前回からの変化は、1つ前の測定日と両方を測った人だけの平均の差です。在籍中の選手だけ・カテゴリーは今の所属です。</p>';
+  },
+
+  render: function () {
+    if (!Staff.body) {
+      app.innerHTML = Staff.frame('<div class="loading">読み込み中…</div>');
+      Staff.loadBody().then(function () { if (Staff.tab === 'trend') StaffTrend.render(); }).catch(Staff.fail);
+      return;
+    }
+    var T = StaffTrend, tab = function (attr, val, cur, label) { return '<button class="tab' + (cur === val ? ' on' : '') + '" data-tr="' + attr + '" data-v="' + val + '">' + label + '</button>'; };
+    var html = '<div class="card trend-card"><h2>チームの推移</h2>' +
+      '<div class="tabs trend-kind">' + tab('kind', 'inbody', T.kind, '体組成（InBody）') + tab('kind', 'weight', T.kind, '体重（週ごと）') + '</div>' +
+      '<div class="tabs trend-group">' + T.GROUPS.map(function (g) { return tab('group', g[0], T.group, g[1]); }).join('') + '</div><div class="row trend-ctl">';
+    var body = T.bodyHtml(false);   // 先に作る（年度の選択肢を知るため）
+    if (T.kind === 'inbody') {
+      var d = T.last.data;
+      html += '<select class="sel" data-tr="metric" aria-label="項目">' + Object.keys(T.METRICS).map(function (k) { return '<option value="' + k + '"' + (T.metric === k ? ' selected' : '') + '>' + T.METRICS[k][0] + '</option>'; }).join('') + '</select>' +
+        (d.fys.length > 1 ? '<select class="sel" data-tr="fy" aria-label="年度">' + d.fys.map(function (y) { return '<option value="' + y + '"' + (y === d.fy ? ' selected' : '') + '>' + y + '年度</option>'; }).join('') + '</select>' : '');
+    } else {
+      var w = T.last.data;
+      html += '<button class="btn ghost" data-tr="page" data-v="1"' + (w.hasOlder ? '' : ' disabled') + '>‹ 前の12週</button><b class="trend-range">' + esc(T.last.sub.split('・')[1]) + '</b>' +
+        '<button class="btn ghost" data-tr="page" data-v="-1"' + (w.hasNewer ? '' : ' disabled') + '>次の12週 ›</button>';
+    }
+    html += '</div><div class="row"><button class="btn sub" data-tr="pdf">' + Icon('file', 18) + 'PDFで保存</button><button class="btn sub" data-tr="xlsx">' + Icon('sheet', 18) + 'Excelで保存</button></div></div>';
+    app.innerHTML = Staff.frame(html + '<div class="card trend-body">' + body + '</div>');
+  },
+
+  pdf: function () {
+    var html = Export.head(StaffTrend.last.title, StaffTrend.last.sub) + '<div class="trend-print">' + StaffTrend.bodyHtml(true) + '</div>';
+    Export.print('チームの推移_' + (StaffTrend.kind === 'weight' ? '体重' : StaffTrend.METRICS[StaffTrend.metric][0]) + '_' + Export.today(), [html]);
+  },
+  xlsx: function () {
+    StaffTrend.bodyHtml(true);
+    var L = StaffTrend.last, g = L.data.groups, sheets = [];
+    var plain = function (s) { return String(s).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); };
+    if (StaffTrend.kind === 'weight') {
+      var heads = L.data.cols.map(function (c) { return c.week + '週'; });
+      sheets.push({ name: '体重の平均', rows: [['カテゴリー', '人数'].concat(heads)].concat(g.map(function (x) { return [x.label, x.people.length].concat(x.cells.map(function (c) { return c.avg === null ? '' : c.avg; })); })) });
+      sheets.push({ name: '測った人数', rows: [['カテゴリー'].concat(heads)].concat(g.map(function (x) { return [x.label].concat(x.cells.map(function (c) { return c.n; })); })) });
+      sheets.push({ name: '使った日', rows: [['週の始まり', '使った日（いちばん多くの人が測った日）', 'その日に測った人数']].concat(L.data.cols.map(function (c) { return [c.week, c.day || '記録なし', c.dayN]; })) });
+    } else {
+      var hd = L.data.days, m = StaffTrend.METRICS[StaffTrend.metric][0];
+      sheets.push({ name: m + 'の平均', rows: [['カテゴリー', '人数'].concat(hd)].concat(g.map(function (x) { return [x.label, x.people.length].concat(x.cells.map(function (c) { return c.avg === null ? '' : c.avg; })); })) });
+      sheets.push({ name: '測った人数', rows: [['カテゴリー'].concat(hd)].concat(g.map(function (x) { return [x.label].concat(x.cells.map(function (c) { return c.n; })); })) });
+      sheets.push({ name: '前回からの変化', rows: [['カテゴリー（同じ人だけ）'].concat(hd)].concat(g.map(function (x) { return [x.label].concat(x.cells.map(function (c) { return c.diff === null ? '' : c.diff; })); })) });
+      sheets.push({ name: 'FFMI21・22の割合', rows: [['カテゴリー', '項目'].concat(hd)].concat([].concat.apply([], g.map(function (x) {
+        return [[x.label, 'FFMI21をこえた人（%）'].concat(x.cells.map(function (c) { return c.fn ? Math.round(c.over21 / c.fn * 100) : ''; })),
+                [x.label, 'FFMI22以上の人（%）'].concat(x.cells.map(function (c) { return c.fn ? Math.round(c.over22 / c.fn * 100) : ''; })),
+                [x.label, 'FFMIを測った人数'].concat(x.cells.map(function (c) { return c.fn; }))];
+      }))) });
+    }
+    sheets.unshift({ name: '説明', rows: [[L.title], [plain(L.sub)], ['作成日', Export.today()]] });
+    Export.excel('team_trend_' + (StaffTrend.kind === 'weight' ? 'weight' : StaffTrend.metric) + '_' + Export.today() + '.xlsx', sheets);
+  }
+};
+app.addEventListener('click', function (e) {
+  var t = e.target.closest('[data-tr]');
+  if (!t || S.view !== 'staff' || Staff.tab !== 'trend' || t.tagName === 'SELECT' || t.disabled) return;
+  var k = t.dataset.tr, v = t.dataset.v;
+  if (k === 'kind') StaffTrend.kind = v;
+  else if (k === 'group') StaffTrend.group = v;
+  else if (k === 'page') StaffTrend.page = Math.max(0, StaffTrend.page + Number(v));
+  else if (k === 'pdf') return StaffTrend.pdf();
+  else if (k === 'xlsx') return StaffTrend.xlsx();
+  else return;
+  StaffTrend.render();
+});
+app.addEventListener('change', function (e) {
+  var t = e.target;
+  if (S.view !== 'staff' || Staff.tab !== 'trend' || !t.dataset.tr) return;
+  if (t.dataset.tr === 'metric') StaffTrend.metric = t.value;
+  if (t.dataset.tr === 'fy') StaffTrend.fy = Number(t.value);
+  StaffTrend.render();
 });
