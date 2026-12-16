@@ -83,9 +83,9 @@ var Staff = {
       (o.columnEditor ? item('phrases', '', 'mic', '言い回しの確認' + (o.phrasePending ? '（' + o.phrasePending + '件）' : ''), '選手が音声操作で覚えさせた言い回しを、全員に使えるようにするか決めます（管理者・トレーナー）') : '') +   // v109
       item('guide', 'staff', 'book', '使い方（スタッフ向け）', 'スタッフ画面の使い方') +
       item('guide', 'athlete', 'book', '使い方（選手向け・配る用）', '選手に配る案内') +
-      '</div>' + (o.columnEditor ? Staff.phraseHtml() + Staff.quitHtml() + Staff.sqHtml() + Staff.gradHtml() + Staff.addStaffHtml() : '');
+      '</div>' + (o.columnEditor ? Staff.phraseHtml() + Staff.kindHtml() + Staff.quitHtml() + Staff.sqHtml() + Staff.gradHtml() + Staff.addStaffHtml() : '');
     app.innerHTML = Staff.frame(html);
-    if (o.columnEditor) { Staff.quitFill(); Staff.sqFill(); Staff.gradFill(); }
+    if (o.columnEditor) { Staff.kindFill(); Staff.quitFill(); Staff.sqFill(); Staff.gradFill(); }
     if (Staff.phrase.open && Staff.phrase.focus) { Staff.phrase.focus = false; var ps = document.getElementById('phraseSec'); if (ps && ps.scrollIntoView) ps.scrollIntoView({ block: 'start' }); }
   },
 
@@ -146,6 +146,7 @@ var Staff = {
     var gnum = function (a) { var m = /(\d)/.exec(a.grade || ''); return m ? Number(m[1]) : 0; };
     return (Staff.body ? Staff.body.athletes : []).filter(function (a) {
       if (Q.mode === 'quit' ? !a.active : a.active) return false;
+      if (a.coach) return false;   // v114：学生コーチへ移った人は「選手の区分」の「選手に戻す」で戻す
       return !q || VoiceParser.norm(a.name).indexOf(q) >= 0 || VoiceParser.norm(a.kana).indexOf(q) >= 0;
     }).sort(function (x, y) { return gnum(y) - gnum(x) || String(x.kana || x.name).localeCompare(String(y.kana || y.name), 'ja'); });
   },
@@ -197,6 +198,80 @@ var Staff = {
       if (err.needLogin) return Staff.fail(err);
       Staff.quitCount();
       var box = document.getElementById('quitList'), old = box && box.querySelector('.msg');
+      if (old) old.remove();
+      if (box) box.insertAdjacentHTML('afterbegin', msgHtml('error', err.message));
+    });
+  },
+
+  // ---- v114：選手の区分（テスト用・学生コーチへの移行）。管理者・トレーナーの画面だけ。API athleteKind（名簿.gs）----
+  //   テスト用にする／外す：ログイン・記録はそのまま、平均・人数・順位・PDF・Excel などの分析に入れない
+  //   学生コーチへ移す：同じID・PINでスタッフ（学生コーチ）としてログインするようになる。選手のころの記録は残り、測定日ごとの分析には入る
+  kind: { mode: 'test', q: '', msg: '', busy: false, open: false, picked: {} },
+  KIND_MODES: [['test', 'テスト用にする'], ['untest', 'テスト用を外す'], ['toCoach', '学生コーチへ移す'], ['toAthlete', '選手に戻す']],
+  kindHtml: function () {
+    var K = Staff.kind, msg = K.msg; K.msg = '';
+    var tab = function (m) { return '<button class="tab' + (K.mode === m[0] ? ' on' : '') + '" data-staff="kindMode" data-v="' + m[0] + '">' + m[1] + '</button>'; };
+    return '<details class="card quit-card kind-card"' + (msg || K.open ? ' open' : '') + '><summary><b>' + Icon('person', 18) + ' 選手の区分（テスト用・学生コーチへの移行）</b></summary>' +
+      '<p class="muted small"><b>テスト用</b>：ログインや記録はそのまま使えますが、平均・人数・順位・PDF・Excel などの分析に入れません。<br>' +
+      '<b>学生コーチへ移す</b>：同じIDとPINのまま、次のログインからスタッフ（学生コーチ）の画面になります。選手のころの記録は消えず、チームの推移など測定日ごとの分析には入ります（ダッシュボードの人数・確認には入りません）。管理者・トレーナーだけが使えます。</p>' +
+      (msg || '') + '<div class="tabs quit-tabs kind-tabs">' + Staff.KIND_MODES.map(tab).join('') + '</div>' +
+      '<input class="sel quit-search" type="search" id="kindSearch" placeholder="名前・ふりがなで探す" value="' + esc(K.q) + '" autocomplete="off">' +
+      '<div id="kindList"><div class="loading">読み込み中…</div></div></details>';
+  },
+  /** 一覧に出す選手：テスト用にする＝在籍中でテスト用でない人、外す＝「テスト用」の印がある人、移す＝在籍中の人、戻す＝移行した人 */
+  kindTargets: function () {
+    var K = Staff.kind, q = VoiceParser.norm(K.q);
+    var gnum = function (a) { var m = /(\d)/.exec(a.grade || ''); return m ? Number(m[1]) : 0; };
+    return (Staff.body ? Staff.body.athletes : []).filter(function (a) {
+      var ok = K.mode === 'test' ? a.active && !a.test : K.mode === 'untest' ? a.test && (a.active || a.coach) : K.mode === 'toCoach' ? a.active : a.coach;
+      return ok && (!q || VoiceParser.norm(a.name).indexOf(q) >= 0 || VoiceParser.norm(a.kana).indexOf(q) >= 0);
+    }).sort(function (x, y) { return gnum(y) - gnum(x) || String(x.kana || x.name).localeCompare(String(y.kana || y.name), 'ja'); });
+  },
+  kindFill: function () {
+    Staff.loadBody().then(function () {
+      var box = document.getElementById('kindList');
+      if (!box || Staff.page !== 'manage') return;
+      var K = Staff.kind, list = Staff.kindTargets();
+      var none = { test: '在籍中の選手がいません。', untest: '「テスト用」の印が付いた選手はいません。', toCoach: '在籍中の選手がいません。', toAthlete: '学生コーチへ移行した選手はいません。' };
+      if (!list.length) { box.innerHTML = '<p class="muted">' + (K.q ? '当てはまる選手がいません。' : none[K.mode]) + '</p>'; return; }
+      box.innerHTML = '<ul class="grad-list quit-list">' + list.map(function (a) {
+        return '<li><label class="check-line"><input type="checkbox" data-kind="pick" value="' + esc(a.id) + '"' + (K.picked[a.id] ? ' checked' : '') + '> ' + esc(a.name) +
+          ' <span class="muted small">' + esc([a.grade || (a.enrollYear ? a.enrollYear + '年度入学' : ''), a.position, a.team ? a.team + 'チーム' : '', a.test ? 'テスト用' : ''].filter(String).join('・')) + '</span></label></li>';
+      }).join('') + '</ul><p class="small" id="kindCount"></p><button class="btn block" data-staff="kindApply"></button>';
+      Staff.kindCount();
+    }).catch(function (err) { var box = document.getElementById('kindList'); if (box) box.innerHTML = msgHtml('error', err.message); });
+  },
+  kindNames: function () { var K = Staff.kind; return (Staff.body ? Staff.body.athletes : []).filter(function (a) { return K.picked[a.id]; }).map(function (a) { return a.name; }); },
+  kindCount: function () {
+    var K = Staff.kind, n = Object.keys(K.picked).length, names = Staff.kindNames(), btn = document.querySelector('[data-staff="kindApply"]'), c = document.getElementById('kindCount');
+    var label = Staff.KIND_MODES.filter(function (m) { return m[0] === K.mode; })[0][1];
+    if (c) c.textContent = n ? '選んだ選手：' + names.join('、') : '選手を選んでください（何人でも選べます）';
+    if (btn && !K.busy) { btn.textContent = n ? '選んだ' + n + '人を「' + label + '」' : '選手を選んでください'; btn.disabled = !n; }
+  },
+  kindApply: function () {
+    var K = Staff.kind;
+    if (K.busy) return;
+    var ids = Object.keys(K.picked), names = Staff.kindNames();
+    if (!ids.length) return;
+    var who = ids.length + '人（' + names.slice(0, 5).join('、') + (names.length > 5 ? ' ほか' : '') + '）';
+    var text = { test: who + 'をテスト用にします。\n平均・人数・順位・PDF・Excel などの分析に入らなくなります。ログインと記録はそのままです。',
+                 untest: who + 'のテスト用の印を外します。\n分析に入るようになります（学年も入学年度も空の人は、テスト用のままです）。',
+                 toCoach: who + 'を学生コーチへ移します。\n同じIDとPINで、次のログインからスタッフ（学生コーチ）の画面になります。今ログイン中の端末は、ログインし直しになります。選手のころの記録は消えません。',
+                 toAthlete: who + 'を選手に戻します。\nスタッフとしてはログインできなくなり、同じIDとPINで選手の画面になります。' }[K.mode];
+    if (!confirm(text + '\nよろしいですか？')) return;
+    K.busy = true;
+    var btn = document.querySelector('[data-staff="kindApply"]');
+    if (btn) { btn.disabled = true; btn.textContent = '変更しています…'; }
+    Api.call('athleteKind', { token: S.token, ids: ids, kind: K.mode }).then(function (res) {
+      K.busy = false; K.picked = {}; K.open = true;
+      K.msg = msgHtml('ok', res.message);
+      Staff.body = null; Staff.overview = null; Staff.sq.data = null;   // 選手・スタッフの一覧と人数を読み直す
+      if (Staff.tab === 'manage' && Staff.page === 'manage') Staff.renderManage();
+    }).catch(function (err) {
+      K.busy = false;
+      if (err.needLogin) return Staff.fail(err);
+      Staff.kindCount();
+      var box = document.getElementById('kindList'), old = box && box.querySelector('.msg');
       if (old) old.remove();
       if (box) box.insertAdjacentHTML('afterbegin', msgHtml('error', err.message));
     });
@@ -985,6 +1060,8 @@ app.addEventListener('click', function (e) {
     case 'admin': Admin.show('accounts'); break;
     case 'phrases': Staff.phrase.open = true; Staff.phrase.focus = true; Staff.phrase.list = null; Staff.phrase.msg = ''; Staff.tab = 'manage'; Staff.render(); Staff.phraseLoad(); break;   // v109
     case 'columns': ColumnEditor.open(); break;   // コラムの管理（v56）   // ログインの管理（v53）
+    case 'kindApply': Staff.kindApply(); break;   // v114：選手の区分
+    case 'kindMode': Staff.kind.mode = v; Staff.kind.picked = {}; Staff.kind.q = ''; Staff.kind.open = true; Staff.renderManage(); break;
     case 'quitApply': Staff.quitApply(); break;   // v72：退部にする・在籍に戻す（管理・設定）
     case 'quitMode': Staff.quit.mode = v === 'back' ? 'back' : 'quit'; Staff.quitPicked = {}; Staff.quit.open = true; Staff.renderManage(); break;
     case 'pulseImport': Pulse.openImport(); break;
@@ -1001,6 +1078,18 @@ app.addEventListener('click', function (e) {
     case 'guide': Guidebook.showStaff(v); break;   // 使い方（v52。guidebook.js）   // メニュー表の取り込み（v50。menu_import.js）   // 部員名簿から取り込む（v44。roster.js）
     case 'reload': Staff.overview = null; Staff.body = null; Staff.render(); break;
   }
+});
+// v114：選手の区分の一覧のチェックと、名前で探す
+app.addEventListener('change', function (e) {
+  var t = e.target;
+  if (S.view !== 'staff' || !t.dataset || t.dataset.kind !== 'pick') return;
+  if (t.checked) Staff.kind.picked[t.value] = true; else delete Staff.kind.picked[t.value];
+  Staff.kindCount();
+});
+app.addEventListener('input', function (e) {
+  if (S.view !== 'staff' || e.target.id !== 'kindSearch') return;
+  Staff.kind.q = e.target.value;
+  Staff.kindFill();
 });
 // v72：退部の手続きの一覧のチェックと、名前で探す
 app.addEventListener('change', function (e) {

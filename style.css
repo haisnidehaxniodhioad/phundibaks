@@ -2040,3 +2040,7 @@ body[data-view="login"]:not(.is-staff) .login .input-pill:focus { outline: 2px s
 .mp-height-form label { display: block; font-weight: 700; font-size: .9rem; }
 .mp-height-form input { display: block; width: 100%; max-width: 220px; margin-top: 6px; font-size: 1.1rem; }
 .mp-height-form .row { margin-top: 10px; gap: 8px; }
+
+/* ===== v114：選手の区分（テスト用・学生コーチへの移行） ===== */
+.kind-tabs { flex-wrap: wrap; }
+.sl-test { color: var(--color-accent-700, #4B2789); }

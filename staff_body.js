@@ -61,11 +61,13 @@ var StaffBody = {
       '<p class="muted small">' + esc(who) + '・在籍中の選手。選手名を押すと、その選手のフィジカルレポート（推移のグラフ）を開きます。' + (kind === 'weight' ? '本人が入れた体重は測定日に数えません。' : '') + '</p></div>';
   },
 
-  /** 絞り込み後の選手（在籍中のみ） */
-  people: function () {
+  /** 絞り込み後の選手（在籍中のみ）。withCoach＝学生コーチへ移った人（選手のころの記録）も入れる（v114） */
+  people: function (withCoach) {
     var f = Staff.filter;
-    return Staff.body.athletes.filter(function (a) { return a.active && !StaffQA.isTest(a) && (!f.grade || a.grade === f.grade) && (!f.team || a.team === f.team); });   // v87：テスト用を除く
+    return Staff.body.athletes.filter(function (a) { return (a.active || (withCoach && a.coach)) && !StaffQA.isTest(a) && (!f.grade || a.grade === f.grade) && (!f.team || a.team === f.team); });   // v87：テスト用を除く
   },
+  /** v114：学生コーチへ移った人を入れるのは、測定日を選んで「この日に測った人だけ」のとき（各自の最新を並べるときは入れない） */
+  withCoach: function (date) { return !!date && StaffBody.rankMode === 'day'; },
 
   // ---------------- 取り込み ----------------
   importCard: function (kind) {
@@ -132,7 +134,7 @@ var StaffBody = {
 
   // ---------------- InBodyタブ ----------------
   inbodyView: function () {
-    var metric = StaffBody.metric, date = StaffBody.rankDate, f = Staff.filter, people = StaffBody.people();
+    var metric = StaffBody.metric, date = StaffBody.rankDate, f = Staff.filter, people = StaffBody.people(StaffBody.withCoach(date));   // v114
     var dates = uniq([].concat.apply([], Staff.body.athletes.map(function (a) { return a.inbody.map(function (r) { return r.date; }); }))).sort().reverse();
     var rows = people.map(function (a) {
       var r = StaffBody.rankRec(a.inbody.filter(function (r) { return r[metric] !== ''; }), date);   // v111
@@ -441,7 +443,7 @@ var StaffTrend = {
   GROUPS: [['all', 'チーム全体'], ['grade', '学年別'], ['team', 'チーム別'], ['position', 'ポジション別']],
   OTHER_COLORS: ['#4B2789', '#2F6FD6', '#D93F3F', '#2E9E55', '#E8A800', '#0E8A8A', '#B4527A', '#7A6A2E'],
 
-  people: function () { return Staff.body.athletes.filter(function (a) { return a.active && !StaffQA.isTest(a); }); },
+  people: function () { return Staff.body.athletes.filter(function (a) { return (a.active || a.coach) && !StaffQA.isTest(a); }); },   // v114：学生コーチへ移った人の選手のころの測定も入れる
   /** 選手のカテゴリー名 */
   groupOf: function (a) {
     var g = StaffTrend.group;

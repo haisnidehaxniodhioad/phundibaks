@@ -83,7 +83,7 @@ var StaffList = {
           return '<tr class="sl-row' + (a.active ? '' : ' sl-off') + (ed && pk[a.id] ? ' sl-picked' : '') + (!ed && StaffList.sel === a.id ? ' sl-sel' : '') + '"' + (ed ? '' : ' data-sl="sel" data-id="' + esc(a.id) + '"') + '>' +
             (ed ? '<td><input type="checkbox" class="sl-pick" data-sl="pick" data-id="' + esc(a.id) + '"' + (pk[a.id] ? ' checked' : '') + ' aria-label="' + esc(a.name) + 'を選ぶ"></td>' : '') +
             '<td class="sl-name"><button class="link" data-staff="athlete" data-v="' + esc(a.id) + '">' + esc(a.name) + '</button>' + StaffList.chipHtml(a.id) +
-            (a.kana ? '<div class="muted small">' + esc(a.kana) + '</div>' : '') + (a.active ? '' : '<div class="muted small">在籍でない</div>') + '</td>' +
+            (a.kana ? '<div class="muted small">' + esc(a.kana) + '</div>' : '') + (a.active ? '' : '<div class="muted small">' + (a.coach ? '学生コーチへ移行' : '在籍でない') + '</div>') + (a.test ? '<div class="muted small sl-test">テスト用（分析に入れない）</div>' : '') + '</td>' +   // v114
             (f.group === 'grade' ? '' : '<td data-l="学年">' + esc(a.grade || '-') + '</td>') + (f.group === 'position' ? '' : '<td data-l="ポジション">' + esc(a.position || '-') + '</td>') +
             (f.group === 'team' ? '' : '<td data-l="チーム">' + esc(a.team || '-') + '</td>') +
             (ed ? '<td data-l="メニュー">' + esc(a.menuId || '-') + '</td>' : '<td data-l="身長">' + (a.height ? esc(a.height) : '-') + '</td><td data-l="体重">' + (w ? w.toFixed(1) : '-') + '</td><td class="small" data-l="出身校">' + esc(a.school || '-') + '</td>') + '</tr>';

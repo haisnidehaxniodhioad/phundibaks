@@ -9,8 +9,11 @@
 var Export = {
   // v81：学年がわからない選手（学年も入学年度も空＝テスト用のアカウント）は、PDF・Excel（アウトプット用資料）に入れない
   isTest: function (a) {
-    if (!a || String(a.grade || '').trim()) return false;
-    var full = a.enrollYear === undefined && window.Staff && Staff.body ? Staff.body.athletes.filter(function (x) { return x.id === a.id; })[0] : a;   // 表の行に入学年度が無いときは選手のデータで確かめる
+    if (!a) return false;
+    if (a.test === true) return true;   // v114：選手マスタの「テスト用」の印（サーバーが test を返す）
+    var full = (a.enrollYear === undefined || a.test === undefined) && window.Staff && Staff.body ? Staff.body.athletes.filter(function (x) { return x.id === a.id; })[0] : a;   // 表の行に入学年度・印が無いときは選手のデータで確かめる
+    if (full && full.test === true) return true;
+    if (String(a.grade || '').trim()) return false;
     return !Number(full && full.enrollYear);
   },
   real: function (list) { return (list || []).filter(function (a) { return !Export.isTest(a); }); },
@@ -276,7 +279,7 @@ var Export = {
   posterRows: function () {
     // v111：測定日を選んでいるときは、ランキングの画面と同じ対象（その日に測った人だけ／その日以前の各自の最新）。前回比は、その記録の1つ前の測定と比べる
     var date = StaffBody.rankDate, has = function (r) { return Body.num(r.ffmi) !== null; };
-    var rows = Export.real(Staff.body.athletes.filter(function (a) { return a.active; })).map(function (a) {
+    var rows = Export.real(Staff.body.athletes.filter(function (a) { return a.active || (a.coach && StaffBody.withCoach(date)); })).map(function (a) {   // v114：その日に測った人だけのときは学生コーチへ移った人も
       var list = (a.inbody || []).filter(has), r = StaffBody.rankRec(list, date), before = r ? list.filter(function (x) { return x.date < r.date; }) : [], p = before[before.length - 1];
       return r ? { name: a.name, ffmi: Body.num(r.ffmi), lbm: Body.num(r.lbm), date: r.date, diff: p ? Body.num(r.ffmi) - Body.num(p.ffmi) : null } : null;
     }).filter(Boolean).sort(function (x, y) { return y.ffmi - x.ffmi || String(x.name).localeCompare(String(y.name), 'ja'); });
